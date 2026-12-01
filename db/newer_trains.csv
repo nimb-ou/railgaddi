@@ -14,6 +14,7 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 13037/13038,Kumbh Express,,HWH,DDN,,5,1750,1589,25,wikipedia:Kumbh Express
 13041/13042,Himgiri Superfast Express,,HWH,JAT,,3,2205,2023,30,wikipedia:Himgiri Superfast Express
 13047/13048,Vibhuti Express,,HWH,PRRB,Daily,7,955,885,32,wikipedia:Vibhuti Express
+13051/13052,Netaji Express,,HWH,KLK,Daily,7,1750,1715,38,wikipedia:Netaji Express
 13065/13066,Howrah–Anand Vihar Terminal Amrit Bharat Express,AB,HWH,ANVT,,1,1660,1455,27,wikipedia:Howrah–Anand Vihar Terminal Amrit Bharat Express
 13227/13228,Saharsa–Rajendra Nagar Terminal Intercity Express,,SHC,RJQ,Daily,7,,212,15,wikipedia:Saharsa–Rajendra Nagar Terminal Intercity Express
 13353/13354,Rajgir–Patna Intercity Express,,RGD,PNBE,Daily,7,235,99,13,wikipedia:Rajgir–Patna Intercity Express
@@ -21,6 +22,7 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 13379/13380,Dhanbad–Lokmanya Tilak Terminus Weekly Express,,DHN,LTT,,1,2320,1844,29,wikipedia:Dhanbad–Lokmanya Tilak Terminus Weekly Express
 13427/13428,Howrah–Sahibganj Intercity Express,,HWH,SBG,Daily,7,410,351,8,wikipedia:Howrah–Sahibganj Intercity Express
 14121/14122,Subedarganj–Lokmanya Tilak Terminus Amrit Bharat Express,AB,SFG,LTT,,1,1960,1670,20,wikipedia:Subedarganj–Lokmanya Tilak Terminus Amrit Bharat Express
+14153/14154,Kanpur–Anand Vihar Terminal Express,,CNB,ANVT,Daily,7,490,428,10,wikipedia:Kanpur–Anand Vihar Terminal Express
 14619/14620,Tripura Sundari Express,,AGTL,FZR,,1,2805,2888,31,wikipedia:Tripura Sundari Express
 14663/14664,New Jalpaiguri–Amritsar Amrit Bharat Express,AB,NJP,ASR,,1,2540,1851,37,wikipedia:New Jalpaiguri–Amritsar Amrit Bharat Express
 14817/14818,Bhagat Ki Kothi–Bandra Terminus Express,,BGKT,BDTS,,2,1230,942,17,wikipedia:Bhagat Ki Kothi–Bandra Terminus Express (via Bhildi)
@@ -29,9 +31,10 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 15087/15088,Mumbai CSMT–Sawantwadi Road Express,,CSMT,SWV,Daily,7,835,505,23,wikipedia:Mumbai CSMT–Sawantwadi Road Express
 15095/15096,Gorakhpur–Delhi Junction Amrit Bharat Express,AB,GKP,DLI,,1,845,724,10,wikipedia:Gorakhpur–Delhi Junction Amrit Bharat Express
 15301/15302,KSR Bengaluru–Lalkuan Weekly Express,,SBC,LKU,,1,2990,2634,42,wikipedia:KSR Bengaluru–Lalkuan Weekly Express
-15589/15590,Bandra Terminus–Barauni Avadh Express,,BDTS,BJU,Daily,7,2940,2254,87,wikipedia:Bandra Terminus–Barauni Avadh Express
 15589/15590,Muzaffarpur–Hadapsar (Pune) AC Express,,MFP,HDP,,1,2100,1825,25,wikipedia:Muzaffarpur–Hadapsar (Pune) AC Express
+15595/15596,Saryu Kamla Express,,JNK,AYC,,1,1155,604,10,wikipedia:Saryu Kamla Express
 15607/15608,Aronai Express,,TVC,SCL,,1,4280,3915,55,wikipedia:Aronai Express
+15627/15628,Silchar–Coimbatore Superfast Express,,SCL,CBE,,1,3830,3492,43,wikipedia:Silchar–Coimbatore Superfast Express
 15633/15634,Bikaner–Guwahati Express,,BKN,GHY,,1,2905,2315,30,wikipedia:Bikaner–Guwahati Express
 15649/15650,Agartala–Narangi Express,,AGTL,NNGE,Daily,7,915,562,9,wikipedia:Agartala–Narangi Express
 15671/15672,Kamakhya–Rohtak Amrit Bharat Express,AB,KYQ,ROK,,1,2430,1940,30,wikipedia:Kamakhya–Rohtak Amrit Bharat Express
@@ -63,6 +66,7 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 17065/17066,Charlapalli–Shalimar Amrit Bharat Express,AB,CHZ,SHM,,1,1685,1546,24,wikipedia:Charlapalli–Shalimar Amrit Bharat Express
 17067/17068,Charlapalli–Bhubaneswar New Express,,CHZ,BBSN,,1,1385,1093,3,wikipedia:Charlapalli–Bhubaneswar New Express
 17069/17070,Hyderabad–Kanniyakumari Express,,HYB,CAPE,,1,2025,1582,36,wikipedia:Hyderabad–Kanniyakumari Express
+17261/17262,Guntur–Tirupati Express,,GNT,TPTY,Daily,7,,555,,wikipedia:Guntur–Tirupati Express
 17289/17290,Kakinada Town–Mysuru Express,,CCT,MYS,,1,1860,1393,33,wikipedia:Kakinada Town–Mysuru Express
 17333/17334,Miraj Junction - Castlerock Express,,MRJ,CLR,Daily,7,149,137,21,wikipedia:Miraj Junction - Castlerock Express
 17425/17426,Tirupati–Sainagar Shirdi Weekly Express,,TPTY,SNSI,,1,1845,1441,31,wikipedia:Tirupati–Sainagar Shirdi Weekly Express (via Guntur)
@@ -80,6 +84,7 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 18017/18018,Bhanjpur–Puri Express,,VZR,PURI,,1,400,342,12,wikipedia:Bhanjpur–Puri Express
 18039/18040,Puri–Shalimar Express,,SHM,PURI,,1,530,497,11,wikipedia:Puri–Shalimar Express
 18041/18042,Shalimar–Chennai Central Express,,SHM,MAS,,1,1125,1644,18,wikipedia:Shalimar–Chennai Central Express
+18061/18062,Santragachi–Khatipura (Jaipur) Weekly Express,,SRC,KWP,,1,1965,1739,29,wikipedia:Santragachi–Khatipura (Jaipur) Weekly Express
 18063/18064,Santragachi–Yelahanka AC Express,,SRC,YNK,,1,2130,1882,28,wikipedia:Santragachi–Yelahanka AC Express
 18509/18510,Visakhapatnam–SMVT Bengaluru Express,,VSKP,SMVB,,1,1350,1072,18,wikipedia:Visakhapatnam–SMVT Bengaluru Express
 18513/18514,Kirandul–Visakhapatnam Express,,KRDL,VSKP,Daily,7,743,471,10,wikipedia:Kirandul–Visakhapatnam Express
@@ -92,8 +97,8 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 19333/19334,Indore–Bikaner Mahamana Express,,INDB,BKN,,1,1170,962,17,wikipedia:Indore–Bikaner Mahamana Express
 19335/19336,Gandhidham–Indore Weekly Express,,GIMB,INDB,,1,990,806,9,wikipedia:Gandhidham–Indore Weekly Express
 19423/19424,Ahmedabad–Bhagalpur Amrit Bharat Express,AB,ADI,BGP,,1,2170,1981,29,wikipedia:Ahmedabad–Bhagalpur Amrit Bharat Express
+19425/19426,Mumbai Central–Nandurbar Express,,BVI,NDB,Daily,7,643,383,42,wikipedia:Mumbai Central–Nandurbar Express
 19435,Ahmedabad–Asansol Weekly Express,,ADI,ASN,,1,2410,2326,28,wikipedia:Ahmedabad–Asansol Weekly Express
-19483/19484,Ahmedabad–Saharsa Express,,ADI,SHC,,6,,2168,29,wikipedia:Ahmedabad–Saharsa Express
 19525/19526,Hapa–Naharlagun Weekly Express,,HAPA,NHLN,,1,3800,3187,49,wikipedia:Hapa–Naharlagun Weekly Express
 19569/19570,Rajkot–Veraval Express,,RJT,VRL,Daily,7,265,185,8,wikipedia:Rajkot–Veraval Express
 19701/19702,Sainik Express,,DEE,JP,Daily,7,535,404,22,wikipedia:Sainik Express
@@ -120,11 +125,14 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 22449/22450,Poorvottar Sampark Kranti Express,,GHY,NDLS,,2,1935,1900,13,wikipedia:Poorvottar Sampark Kranti Express
 22549/22550,Gorakhpur–Prayagraj Vande Bharat Express,VB,GKP,PRYJ,"Mon,Tue,Wed,Thu,Fri,Sun",6,450,500,4,wikipedia:Gorakhpur–Prayagraj Vande Bharat Express
 22701/22702,Visakhapatnam–Guntur Uday Express,,VSKP,GNT,,5,460,384,8,wikipedia:Visakhapatnam–Guntur Uday Express
-25909/25910,Jivachh Link Express,,DBG,NTSK,Daily,7,2035,1434,43,wikipedia:Jivachh Link Express
 26506/26505,Banaras–Khajuraho Vande Bharat Express,VB,BSBS,KURJ,"Mon,Tue,Wed,Fri,Sat,Sun",6,470,465,5,wikipedia:Banaras–Khajuraho Vande Bharat Express
+26655/26656,Yesvantpur–Madgaon Vande Bharat Express,VB,YPR,MAO,,6,800,671,12,wikipedia:Yesvantpur–Madgaon Vande Bharat Express
+26657/26658,Mangaluru Central–Madgaon Vande Bharat Express,VB,MAQ,MAO,"Mon,Tue,Wed,Fri,Sat,Sun",6,275,670,2,wikipedia:Mangaluru Central–Madgaon Vande Bharat Express
+26659/26660,Mangaluru Central–Thiruvananthapuram Vande Bharat Express,VB,MAQ,TVC,"Mon,Tue,Thu,Fri,Sat,Sun",6,520,620,9,wikipedia:Mangaluru Central–Thiruvananthapuram Vande Bharat Express
 26903/26904,Surat – Udaipur City Vande Bharat Express,VB,ST,UDZ,"Mon,Wed,Thu,Fri,Sat,Sun",6,450,530,9,wikipedia:Surat – Udaipur City Vande Bharat Express
-27575/27576,Kamakhya–Howrah Vande Bharat Sleeper Express,VB,HWH,KYQ,,6,840,968,13,wikipedia:Kamakhya–Howrah Vande Bharat Sleeper Express
-27651/27652,Mumbai CSMT–KSR Bengaluru Vande Bharat Sleeper Express,VB,CSMT,SBC,,6,980,1092,7,wikipedia:Mumbai CSMT–KSR Bengaluru Vande Bharat Sleeper Express
+27421/27422,Varanasi–New Delhi Vande Bharat Sleeper Express,VB,BSB,NDLS,,6,560,759,6,wikipedia:Varanasi–New Delhi Vande Bharat Sleeper Express
+27575/27576,Howrah–Kamakhya Vande Bharat Sleeper Express,VB,HWH,KYQ,,6,840,968,13,wikipedia:Howrah–Kamakhya Vande Bharat Sleeper Express
+27651/27652,Mumbai CSMT–SMVT Bengaluru Vande Bharat Sleeper Express,VB,CSMT,SMVB,,6,950,1115,8,wikipedia:Mumbai CSMT–SMVT Bengaluru Vande Bharat Sleeper Express
 28011/28012,Visakhapatnam–Hazur Sahib Nanded Superfast Express,,NED,VSKP,,3,1020,861,11,wikipedia:Visakhapatnam–Hazur Sahib Nanded Superfast Express
 37211/37291,Bandel–Howrah Local,,BDC,HWH,,7,63,39,17,wikipedia:Bandel–Howrah Local
 52121/52122,Pachora–Jamner Passenger,,PC,JMNR,Daily,7,125,56,7,wikipedia:Pachora–Jamner Passenger
@@ -133,5 +141,6 @@ numbers,name,type,from,to,days,per_week,minutes,km,stops,src
 56059/56060,Tambaram–Villupuram Passenger,,TBM,VM,Daily,7,180,134,9,wikipedia:Tambaram–Villupuram Passenger
 58839/58840,Nagpur–Jabalpur Express,,NGP,JBP,Daily,7,,398,,wikipedia:Nagpur–Jabalpur Express
 63339/63340,Rajgir–Danapur MEMU,,RGD,DNR,Daily,7,275,109,21,wikipedia:Rajgir–Danapur MEMU
+63369/63370,Ara–Sasaram DEMU,,ARA,SSM,,7,165,97,26,wikipedia:Ara–Sasaram DEMU
 73253/73254,Rajgir–Bakhtiyarpur DEMU,,RGD,BKP,,7,145,54,5,wikipedia:Rajgir–Bakhtiyarpur DEMU
 82505/82506,Pune–Kamakhya Suvidha Special Express,,PUNE,KYQ,,,3175,2841,19,wikipedia:Pune–Kamakhya Suvidha Special Express
