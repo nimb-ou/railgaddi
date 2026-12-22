@@ -1,5 +1,5 @@
 {
-  "_about": "Discover: journeys worth taking, and facts about India's railways. Written for Railgaddi from the sources listed with each item (checked September 2026, again on 1 October 2026, and corrected after the audit of 25 October 2026). pipeline/build_discover.py adds photos and writes data/discover.json. Stations are station codes; rides open the route in the app.",
+  "_about": "Discover: journeys worth taking, and facts about India's railways. Written for Railgaddi from the sources listed with each item (checked September 2026, again on 1 October 2026, corrected after the audit of 25 October 2026, and the figures most likely to change checked again on 22 December 2026). pipeline/build_discover.py adds photos and writes data/discover.json. Stations are station codes; rides open the route in the app.",
   "stories": [
     {
       "slug": "konkan-railway",
@@ -13,7 +13,7 @@
       "photo": "Konkan Railway.jpg",
       "body": [
         "For most of the modern era, the Konkan coast between Mumbai and Mangaluru had no railway at all. The hills of the Western Ghats come right down to the sea here, cut by rivers every few kilometres, and even the British, who built most of India's network, never laid a line along it.",
-        "It took the Konkan Railway Corporation, led by the engineer E. Sreedharan, most of the 1990s to do it. The 740 km line needed more than 2,000 bridges and 91 tunnels, and was called the largest railway project of the century in Asia. Soft soil made some tunnels collapse again and again, and lives were lost building it. The first passenger train ran between Udupi and Mangaluru in March 1993, and the full route opened on 26 January 1998.",
+        "It took the Konkan Railway Corporation, led by the engineer E. Sreedharan, most of the 1990s to do it. The line, about 750 km long, needed more than 2,000 bridges and over 90 tunnels, and was called the largest railway project of the century in Asia. Soft soil made some tunnels collapse again and again, and lives were lost building it. The first passenger train ran between Udupi and Mangaluru in March 1993, and the full route opened on 26 January 1998.",
         "Riding it today, the train dives from tunnel to viaduct: the longest tunnel, at Karbude near Ratnagiri, runs for 6.5 km, and the Sharavathi bridge further south is 2 km long. In the monsoon the whole coast turns green, and waterfalls pour off the cuttings beside the track.",
         "Mumbai to Madgaon in Goa is the classic stretch: a morning train gets you there by afternoon."
       ],
@@ -176,7 +176,7 @@
       "body": [
         "The first stretch, Jammu to Udhampur, had its foundation stone laid in 1983; the line on into the Kashmir Valley was sanctioned in 1995. The last section opened in June 2025, and trains now run from Katra, below the Vaishno Devi shrine, all the way to Srinagar and Baramulla.",
         "The line is a string of superlatives. The Chenab bridge carries it 359 metres above the river bed, higher than the Eiffel Tower, making it the highest railway bridge in the world. Just before it, the Anji Khad bridge is India's first cable-stayed railway bridge, hung from a single 193-metre pylon. Further on, the Pir Panjal tunnel under the mountains between Banihal and Qazigund is more than 11 km long; trains take about nine and a half minutes to pass through.",
-        "The Vande Bharat from Katra to Srinagar takes about three hours."
+        "By Vande Bharat, Katra to Srinagar takes about three hours."
       ],
       "rides": [
         {
@@ -203,9 +203,9 @@
       "article": "Vivek Express",
       "photo": "Vivek Superfast Express.jpg",
       "body": [
-        "The Vivek Express from Dibrugarh in Assam to Kanniyakumari, the southern tip of the mainland, runs the longest route on Indian Railways: about 4,100 km, a little over three days.",
+        "The Vivek Express from Dibrugarh in Assam to Kanniyakumari, the southern tip of the mainland, runs the longest route on Indian Railways: more than 4,100 km, a little over three days.",
         "It crosses nine states on the way: Assam, Nagaland, West Bengal, Bihar, Jharkhand, Odisha, Andhra Pradesh, Keralam and Tamil Nadu. The route takes in the Brahmaputra plains, the Bengal delta, the length of India's east coast, and Keralam's backwaters before the final run to the cape. It's one of the Vivek Express trains, which first ran in 2011 as part of the celebrations of Swami Vivekananda's 150th birth anniversary.",
-        "The runner-up is almost as epic: the Himsagar Express runs about 3,720 km from Kanniyakumari to Shri Mata Vaishno Devi Katra in Jammu and Kashmir, through twelve states, once a week."
+        "The runner-up is almost as epic: the Himsagar Express runs more than 3,700 km from Kanniyakumari to Shri Mata Vaishno Devi Katra in Jammu and Kashmir, through twelve states, once a week."
       ],
       "rides": [
         {
@@ -493,7 +493,7 @@
     },
     {
       "cat": "Trains",
-      "text": "The Vivek Express from Dibrugarh to Kanniyakumari runs India's longest train route: about 4,100 km, a little over three days.",
+      "text": "The Vivek Express from Dibrugarh to Kanniyakumari runs India's longest train route: more than 4,100 km, a little over three days.",
       "stations": [
         "DBRG",
         "CAPE"
@@ -502,7 +502,7 @@
     },
     {
       "cat": "Trains",
-      "text": "The weekly Himsagar Express runs about 3,720 km from Kanniyakumari to Shri Mata Vaishno Devi Katra, through twelve states.",
+      "text": "The weekly Himsagar Express runs more than 3,700 km from Kanniyakumari to Shri Mata Vaishno Devi Katra, through twelve states.",
       "stations": [
         "CAPE",
         "SVDK"
@@ -524,7 +524,7 @@
     },
     {
       "cat": "Trains",
-      "text": "160 km/h is the top speed allowed on Indian Railways, reached by the Gatimaan Express and some Vande Bharats on the Tughlakabad–Agra section.",
+      "text": "The Gatimaan Express was built to run at 160 km/h between Tughlakabad and Agra. Since June 2024 it has been held to 130, until the Kavach safety system is working on the line.",
       "stations": [
         "AGC"
       ],
@@ -605,7 +605,7 @@
     },
     {
       "cat": "Track",
-      "text": "Building the Konkan Railway took more than 2,000 bridges and 91 tunnels along about 740 km of coast.",
+      "text": "Building the Konkan Railway took more than 2,000 bridges and over 90 tunnels, along about 750 km of coast.",
       "stations": [
         "MAO",
         "RN"
@@ -733,7 +733,7 @@
     },
     {
       "cat": "Stations",
-      "text": "Howrah has more platforms than any other station in India, 23, and handles about 600 trains and more than a million passengers a day.",
+      "text": "Howrah has 24 platforms, in an old building and a new one, and sees more than a million passengers a day.",
       "stations": [
         "HWH"
       ],

@@ -794,7 +794,7 @@ export class App {
     if (!fromTrip && (!this.open || !("place" in this.open))) return;
     if (this.open?.kind === "place") this.placeScroll = this.panel.querySelector(".panel-scroll")?.scrollTop ?? 0;
     this.trainPushed = o.push;
-    const place = fromTrip ? this.net.placeOf[leg.train.st[leg.to]] : (this.open as { place: Place }).place;
+    const place = fromTrip && !journey ? this.net.placeOf[leg.train.st[leg.to]] : (this.open as { place: Place }).place;
     this.open = { kind: "train", place, leg, stops: { before: false, after: false }, journey, fromTrip };
     this.map.selectTrain(leg);
     this.map.showSights([]);
@@ -828,6 +828,7 @@ export class App {
     }
     if (this.open.kind === "train" && this.open.journey) {
       this.open = { kind: "journey", place: this.open.place, conn: this.open.journey, fromTrip: this.open.fromTrip };
+      this.trainPushed = !!this.open.fromTrip; // the journey has a step of its own; its trains, from a trip, don't
       this.map.selectJourney(this.open.conn.legs);
       this.renderPanel(true);
       this.map.focusLeg(this.open.conn.legs);
@@ -1852,7 +1853,7 @@ export class App {
         }
         break;
       case "journey-train":
-        if (o?.kind === "journey") this.openTrain(o.conn.legs[Number(el.dataset.k)], { push: true }, o.conn, o.fromTrip);
+        if (o?.kind === "journey") this.openTrain(o.conn.legs[Number(el.dataset.k)], { push: !o.fromTrip }, o.conn, o.fromTrip);
         break;
       case "stops":
         if (o?.kind === "train") {

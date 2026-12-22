@@ -1565,8 +1565,22 @@ export class RailMap {
       ctx.textAlign = "center";
       ctx.fillText(String(s.n), x, y + 4);
       ctx.textAlign = "start";
-      this.stationBoard(s.label, x, y + 14);
     }
+    // each name under its stop, or above or beside it where another stop is in the way
+    const at = tr.stops.map((s) => [this.tf.applyX(s.x), this.tf.applyY(s.y)] as const);
+    const taken: [number, number, number, number][] = at.map(([x, y]) => [x - 13, y - 13, x + 13, y + 13]);
+    tr.stops.forEach((s, i) => {
+      const [x, y] = at[i];
+      const w = this.boardWidth(s.label) / 2;
+      const spots: [number, number][] = [[x, y + 14], [x, y - 35], [x + w + 17, y - 10], [x - w - 17, y - 10]];
+      const box = ([cx, top]: [number, number]): [number, number, number, number] => [cx - w, top, cx + w, top + 20];
+      const free = spots.find((p) => {
+        const b = box(p);
+        return !taken.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+      }) ?? spots[0];
+      taken.push(box(free));
+      this.stationBoard(s.label, free[0], free[1]);
+    });
   }
 
   /** The weather's values at a few towns, small and quiet. */

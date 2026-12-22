@@ -8,6 +8,7 @@
     "no-empty": "error",
     "no-shadow": "off",
     "no-new": "off",
+    "unicorn/no-array-fill-with-reference-type": "off",
     "no-underscore-dangle": "off",
     "unicorn/no-array-sort": "off",
     "unicorn/no-array-reverse": "off",
