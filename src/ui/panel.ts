@@ -263,7 +263,7 @@ export function placeHtml(v: PlaceView) {
     const matching = legs.filter(v.passes);
     const shown = v.showAllTrains ? legs : (matching.length ? matching : legs).slice(0, 6);
     trains = `<section class="trains" aria-labelledby="trains-h">
-      <div class="section-head"><h2 id="trains-h">Every train from ${esc(titleOf(origin, null))}</h2><span class="count">soonest first</span></div>
+      <div class="section-head"><h2 id="trains-h">Every train there</h2><span class="count">soonest first</span></div>
       <div class="tt-head" aria-hidden="true"><span>Leaves</span><span>Train</span><span>Gets in</span></div>
       ${shown
         .map((l) => {

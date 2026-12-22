@@ -275,7 +275,7 @@ body[data-view="home"] .route { margin-top: 0; }
 .wx-scale .bar { height: 8px; border-radius: 4px; }
 .wx-scale .ticks { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--muted); }
 .wx-note { margin: 6px 4px 2px; font-size: 12px; color: var(--muted); }
-.wx-note a { color: inherit; }
+.wx-note a { color: inherit; white-space: nowrap; }
 .wx-note .ic { vertical-align: -2px; margin: 0 3px 0 4px; }
 .wx-card.empty .seg, .wx-card.empty .wx-scale { display: none; } /* nothing to choose or to read until it arrives */
 .wx-card.empty .wx-note { margin: 4px; font-size: 14px; }
@@ -342,7 +342,7 @@ section { margin: 26px 22px 0; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .section-head h2 { margin: 0; font: 400 21px/1.2 var(--f-name); color: var(--text); }
 .lbl { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.count { font-size: 13px; color: var(--muted); }
+.count { flex: none; font-size: 13px; color: var(--muted); }
 .link-btn { padding: 0; border: 0; background: none; color: var(--peacock); font-size: 14px; font-weight: 600; text-decoration: none; }
 .link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .link-btn.quiet { color: var(--muted); }

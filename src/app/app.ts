@@ -1128,7 +1128,8 @@ export class App {
     if (!this.open) this.returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const story = slug ? d.stories.find((s) => s.slug === slug) : undefined;
     if (slug && !story) toast("That story isn't here any more.");
-    if (this.factAt < 0) this.factAt = Math.floor(Math.random() * d.facts.length);
+    // a fact at random, unless the page arrived with one drawn in: don't change it under someone's eyes
+    if (this.factAt < 0) this.factAt = this.panel.hasAttribute("data-drawn") ? 0 : Math.floor(Math.random() * d.facts.length);
     const cat = this.open?.kind === "discover" ? this.open.cat : "All";
     this.open = story ? { kind: "story", story } : { kind: "discover", fact: this.factAt, cat };
     this.map.select(null);
