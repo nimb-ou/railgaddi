@@ -240,7 +240,7 @@ the median (`scripts/lh-compare.sh`, mobile, devtools throttling).
 | Same: plan a trip | 160 ms | 96 ms |
 | Header at 320 px | the About button cut off | fits |
 | Views with an h1 | 1 of 9 | 9 of 9 |
-| Smallest tap target | 20 × 20 px (save route) | 44 px hit areas (36 px drawn) |
+| Smallest tap target | 20 × 20 px (save route) | 44 px hit areas on buttons (36 px drawn); **corrected in December: some text links and fold-outs were still 18 to 23 px, see [TODO.md](TODO.md)** |
 | JS / CSS (gzip) | 100.5 / 12.4 kB | 101.9 / 12.9 kB |
 
 The 1.7 s "open a story" in the baseline was a measuring artefact: Event Timing reports an

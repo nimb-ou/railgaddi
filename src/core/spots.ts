@@ -242,6 +242,25 @@ export function nearestStations(net: Network, at: Where, n = 4, accept: (p: Plac
   return out;
 }
 
+/**
+ * The nearest station by road, plainly: what "nearest is …" means, whether or not it's the one to
+ * take a train to. At least `halts` trains must stop there.
+ */
+export function closestStation(net: Network, at: Where, accept: (p: Place) => boolean = () => true, halts = 6): StationChoice | null {
+  const hills = isHilly(at);
+  let best: StationChoice | null = null;
+  for (const p of net.places.values()) {
+    if (p.lat === null || p.lon === null || p.halts < halts || !accept(p)) continue;
+    const straight = km(at, { lat: p.lat, lon: p.lon });
+    if (straight > 350) continue;
+    const known = at.roads?.get(net.stations[p.anchor].code);
+    if (at.roads && !known) continue;
+    const r = known ? realRoad(known.km, known.mins, hills) : road(straight, hills);
+    if (!best || r.km < best.road.km) best = { place: p, straight, road: r };
+  }
+  return best;
+}
+
 export function nearestAirports(list: Airport[], at: Where, n = 2) {
   return list
     .map((a) => ({ a, straight: km(at, a) }))

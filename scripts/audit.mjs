@@ -76,7 +76,7 @@ async function run(wName, viewport, theme) {
           await wait(1500);
         } else if (kind === "type") {
           await page.click(a);
-          for (const part of b.split(/(\n)/)) part === "\n" ? await page.keyboard.press("Enter") : await page.keyboard.type(part, { delay: 30 });
+          for (const part of b.split(/(\n)/)) await (part === "\n" ? page.keyboard.press("Enter") : page.keyboard.type(part, { delay: 30 }));
           await wait(1200);
         } else if (kind === "scroll") {
           await page.evaluate((y) => document.querySelector(".panel-scroll")?.scrollTo(0, y), a);

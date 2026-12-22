@@ -35,7 +35,7 @@ const wv = (t: string) => `https://en.wikivoyage.org/wiki/${encodeURIComponent(t
 export function leavesOn(mask: number) {
   if (mask === 127) return "every day";
   const label = daysLabel(mask);
-  return /^Except/.test(label) ? label.replace("Except", "every day except") : `on ${label}`;
+  return label.startsWith("Except") ? label.replace("Except", "every day except") : `on ${label}`;
 }
 
 /** Days a train leaves this halt (its origin's running days, moved on by the days it's been travelling). */

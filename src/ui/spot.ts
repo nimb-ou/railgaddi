@@ -22,6 +22,7 @@ export interface SpotView {
   spot: Spot;
   from: string | null;
   ways: WayView[];
+  nearest: { station: string; km: number } | null;
   airports: { code: string; name: string; km: number; mins: number }[];
   summary: { text: string; photo: string | null; page: string } | "loading" | null;
   weather: string;
@@ -60,16 +61,15 @@ function firstSentences(text: string, n: number) {
 
 export function spotHtml(v: SpotView) {
   const s = v.spot;
-  const near = v.ways.length ? v.ways.reduce((a, b) => (b.roadKm < a.roadKm ? b : a)) : null;
-  const nearest = near ? near.roadKm : null;
+  const near = v.nearest;
   const real = !!s.roads; // road distances from OpenStreetMap, not estimated
   const island = !!s.roads && ![...s.roads.keys()].some((k) => !k.startsWith("@")); // roads to airports only: an island
   const people = s.popShown && s.pop >= 1000 ? ` · a ${s.pop >= 100000 ? "city" : "town"} of ${plural(s.pop >= 10000 ? Math.round(s.pop / 1000) * 1000 : s.pop, "people", "people")}` : "";
   const badge = s.local
-    ? `Only local trains stop at ${esc(s.local)}${nearest !== null ? ` · long-distance trains about ${nearest} km away` : ""}`
+    ? `Only local trains stop at ${esc(s.local)}${near ? ` · long-distance trains about ${near.km} km away` : ""}`
     : island
       ? "No railway station, and no road to one"
-      : `No railway station${near ? ` · nearest is ${esc(near.station)}, about ${near.roadKm} km by road` : ""}`;
+      : `No railway station${near ? ` · nearest is ${esc(near.station)}, about ${near.km} km by road` : ""}`;
   const cover = v.summary && v.summary !== "loading" && v.summary.photo
     ? `<figure class="pl-cover"><span class="arch shot" data-key="${esc(v.summary.photo)}"><img src="${esc(v.summary.photo)}" alt="" fetchpriority="high" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" /></span></figure>`
     : `<figure class="pl-cover bare"><span class="arch" aria-hidden="true"><i class="ph">${esc(s.name.charAt(0))}</i></span></figure>`;

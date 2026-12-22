@@ -18,7 +18,7 @@ railway poster's ticket, a strip of phulkari) and talks in warm, plain, slightly
   the stations to take a train to, the road from each, the nearest airport, and from where you
   start, the whole way there, quickest first.
 - **Plan a trip.** Stops in order, nights at each: the train that runs that day for every
-  stretch (or the best way with one change, or the road where no train goes), dates, the weather
+  stretch (or the best way with one change, or the road where that is quicker), dates, the weather
   on the day you arrive, and a link to share or save it.
 - **When to go, and moods.** Twelve months on every place, coloured by the usual weather, a lens
   for places that are good this month, and moods (sea and sand, up in the hills, temples and
@@ -31,7 +31,7 @@ railway poster's ticket, a strip of phulkari) and talks in warm, plain, slightly
   places (Bengaluru to Amritsar), the quickest ways with one change, with running days honoured
   and time to change trains.
 - **Search** by city, station, code, famous place ("Hampi" finds Hosapete), train number or train
-  name.
+  name, or both ends at once ("bangalore to goa").
 - **Saved.** A bucket list of places, saved routes and trips, on the device; sign in with Google
   to keep them everywhere ([docs/accounts.md](docs/accounts.md)).
 - **Discover.** Journeys worth taking, facts about India's railways (each sourced), and records
@@ -46,12 +46,13 @@ railway poster's ticket, a strip of phulkari) and talks in warm, plain, slightly
 
 ## Run it
 
-Needs Node 22 (`.nvmrc`; 20+ works) and, only to rebuild the data, Python 3.10+.
+Needs Node 22.12 or newer (`.nvmrc`) and, only to rebuild the data, Python 3.10+.
 
 ```bash
 npm install
 npm run dev          # http://localhost:5173
 npm test             # core logic against the real data
+npm run check        # types, lint and tests, as CI runs them
 npm run build        # dist/: the app + prerendered pages + sitemap
 ```
 
@@ -62,9 +63,9 @@ data/                  the published data, written by pipeline/ (see ARCHITECTUR
 pipeline/              Python, run offline: raw sources -> data/
 src/
   core/                pure logic, no DOM: timetable decoding, trips, places, search, addresses
-  map/map.ts           the canvas map: projection, zoom, routes, photo bubbles, moving trains
-  ui/                  DOM pieces: panel, list, search, dock, discover, saved, poster, boards, styles
-  app/                 the controller (state, history, panel), the router, saves and sign-in
+  map/map.ts           the canvas map: projection, zoom, routes, photo bubbles, weather
+  ui/                  what the panel shows, as templates; search, share poster, icons, styles
+  app/                 the controller (app.ts), the trip planner, weather layer, phone sheet, router, saves and sign-in
 worker/                the Cloudflare Worker: static files, and the accounts API (/api/)
 content/discover.json  Discover's journeys and facts, written for Railgaddi, with sources
   main.ts              boot: fetch, decode, wire up
@@ -72,6 +73,8 @@ scripts/
   prerender.ts         after `vite build`: per-view pages, sitemap.xml, robots.txt
   make-icons.mjs       app icons and the link-preview image, rendered with Chrome
   shot.mjs             screenshot any view (design review)
+  walk.mjs             every view at 375 and 1440 px: screenshots, axe, console errors, small targets
+  unhappy.mjs          bad addresses, odd searches, failed requests, refresh, Back
   qa.mjs               walk the site on a desktop and a phone; report console errors
   perf.mjs             time common actions (input to paint) on a phone-speed CPU, or --desktop
   smooth.mjs           frame times on this machine's GPU while you drag, zoom, scroll
@@ -86,8 +89,8 @@ test/                  vitest
 
 | What | Source | Licence |
 |---|---|---|
-| Timetable, 3,224 trains (halts, times, distances, running days) | Indian Railways, *Trains at a Glance* 2026 (Railway Board). Permission to be requested before launch: [docs/permissions/tag2026.md](docs/permissions/tag2026.md) | © Indian Railways |
-| Timetable, the other 4,641 trains (passenger, MEMU, DEMU, toy trains and older expresses) | Indian Railways timetable on [data.gov.in](https://www.data.gov.in/catalog/indian-railways-train-time-table), Dec 2017 | GODL-India |
+| Timetable, 3,224 trains (halts, times, distances, running days) | Indian Railways, *Trains at a Glance* 2026 (Railway Board). Used on the owner's decision while permission is asked for: [docs/permissions/tag2026.md](docs/permissions/tag2026.md) | © Indian Railways |
+| Timetable, the other 4,261 trains (passenger, MEMU, DEMU, toy trains and older expresses) | Indian Railways timetable on [data.gov.in](https://www.data.gov.in/catalog/indian-railways-train-time-table), Dec 2017 | GODL-India |
 | Running days (the rest), trains introduced since | [Wikipedia](https://en.wikipedia.org) train articles (~1,750), checked against our end stations | CC BY-SA 4.0 |
 | Train names, types, track path between halts | [datameet/railways](https://github.com/datameet/railways), Aug 2016 | CC0 |
 | Station positions, names in Indian scripts | OpenStreetMap via Overpass | ODbL |
@@ -96,14 +99,14 @@ test/                  vitest
 | Travel guides: intro, See / Do listings | [Wikivoyage](https://en.wikivoyage.org), matched to stations via Wikidata | CC BY-SA 4.0 |
 | Landmarks | [Wikidata](https://www.wikidata.org) (heritage sites, temples, forts, falls, parks…) | CC0 |
 | Photos | Wikimedia Commons, hotlinked; each credit links to the file page with author and licence | per file |
-| Towns without a station (2,785) | [GeoNames](https://www.geonames.org) towns of 1,000+ people more than 8 km from a served station, plus [content/spots.json](content/spots.json) | CC BY 4.0 |
+| Towns without a station (2,784) | [GeoNames](https://www.geonames.org) towns of 1,000+ people more than 8 km from a served station, plus [content/spots.json](content/spots.json) | CC BY 4.0 |
 | Road distances from towns without a station | [OpenStreetMap](https://www.openstreetmap.org/copyright), routed with [OSRM](https://project-osrm.org) (`pipeline/fetch_roads.py`) | ODbL |
 | Airports | [OurAirports](https://ourairports.com), those with scheduled flights | public domain |
 | Weather, place search for towns not in the list | [Open-Meteo](https://open-meteo.com), fetched in the browser when you look | CC BY 4.0 |
 | When to go: the usual weather month by month | the IMD's station averages, as Wikivoyage guides quote them; elsewhere [NASA POWER](https://power.larc.nasa.gov/)'s 2001–2020 climatology, corrected for height (`pipeline/fetch_climate.py`, `pipeline/climate.py`) | NASA: free to use, with credit |
 | Heights (hill towns), the coastline (by the sea) | SRTM 90 m via [OpenTopoData](https://www.opentopodata.org/); [Natural Earth](https://www.naturalearthdata.com/) 1:10m coastline | Public domain |
 | Summaries of towns without a station | [Wikipedia](https://en.wikipedia.org), fetched in the browser when you open one | CC BY-SA 4.0 |
-| Fonts | Archivo, Noto Sans (Indian scripts), self-hosted via Fontsource | SIL OFL 1.1 |
+| Fonts | Tiro Devanagari Hindi, Hind, Rozha One, Noto Sans (Indian scripts), self-hosted via Fontsource | SIL OFL 1.1 |
 
 ### Licence
 
@@ -173,17 +176,17 @@ Every Wikimedia response is cached in `raw/`, so re-runs only ask for what is ne
 
 ## Known limits
 
-- **3,224 trains are on the 2026 timetable; 4,641 still have 2017 times.** The book prints
+- **3,224 trains are on the 2026 timetable; 4,261 still have 2017 times.** The book prints
   principal halts only and about 420 of its trains couldn't be read with full confidence; those,
   and the passenger and local trains it doesn't cover, keep their 2017 times. Small stops the book
   leaves out are kept from 2017 at estimated times, marked "~". The site says where each train's
   times come from and links to NTES.
-- **Running days** are known for 3,461 trains; the rest are treated as daily.
+- **Running days** are known for 3,429 trains; the rest are treated as daily.
 - **Trains the 2026 book doesn't list.** 102 trains of the older timetable were renumbered and
   appear under their new number, so the old copies are left out; 16 more were renumbered
   without readable 2026 times and keep their 2017 stops under the new number. 254 match nothing
   in the book (withdrawn, or rerouted too much to tell): they stay, and their page says so.
-- **150 trains** known from Wikipedia are listed between their end stations but aren't on the
+- **136 trains** known from Wikipedia are listed between their end stations but aren't on the
   map, because their halts and times aren't in either timetable.
 - About 160 stations have no known position; their trains list them, but they aren't drawn.
 - **Road distances** are real (OpenStreetMap, routed with OSRM) for about 1,300 places without
@@ -199,11 +202,9 @@ Every Wikimedia response is cached in `raw/`, so re-runs only ask for what is ne
 2. Read the rest of the book: about 390 trains are still only partly readable, mostly a part of
    the route the tables print under another train's column or not at all (the index says where
    the train runs; the tables stop short).
-3. Render a place's panel into its prerendered page, so a shared link shows the place before the
-   timetable has loaded.
-4. A detailed base map when zoomed in to a town.
-5. Current times for local trains: MEMU, DEMU and passenger trains, and the toy trains, are on
+3. A detailed base map when zoomed in to a town.
+4. Current times for local trains: MEMU, DEMU and passenger trains, and the toy trains, are on
    the 2017 timetable (the 2026 book leaves them out; many were renumbered in 2020). The Matheran
    toy train isn't in either timetable yet.
-6. Buses to hill towns, and real road distances for the hill stations the toy trains reach
+5. Buses to hill towns, and real road distances for the hill stations the toy trains reach
    (Darjeeling, Shimla, Ooty), which still use estimates when you go the rest of the way by road.

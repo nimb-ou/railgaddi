@@ -8,7 +8,7 @@ import { onMainLine, type Network, type Place, type Train } from "../core/networ
 import { worthwhile, type ArticleDetail, type GuideView, type Photo, type PlaceDetails } from "../core/places";
 import { ICONIC, rankPlaces, sameTown } from "../core/rank";
 import { titleOf, type Slugs } from "../core/slugs";
-import { nearestAirports, nearestStations, wholeRoad, type StationChoice, type Spot, type Spots } from "../core/spots";
+import { closestStation, nearestAirports, nearestStations, wholeRoad, type StationChoice, type Spot, type Spots } from "../core/spots";
 import type { Stop } from "../core/tripplan";
 import { ANY, arrivals, bySoonest, connections, departures, legPasses, newerBetween, reachable, type Connection, type Destination, type Filters, type Kind, type Leave, type Leg } from "../core/trips";
 import { dayLabel, isoDay } from "../core/days";
@@ -151,7 +151,10 @@ export class App {
       input.addEventListener("change", () => {
         if (input.value.trim()) return this.syncChrome(true);
         // no start any more: a place you're looking at stays, now with every way into it
-        if (id === "from-input" && this.origin) this.destination() ? this.setOrigin(null, { push: true }) : this.startOver(false);
+        if (id === "from-input" && this.origin) {
+          if (this.destination()) this.setOrigin(null, { push: true });
+          else this.startOver(false);
+        }
         else if (id === "to-input" && this.open && ("place" in this.open || this.open.kind === "spot")) this.closePanel({ push: true });
       });
     }
@@ -240,6 +243,8 @@ export class App {
   private whenReady(fn: () => void) {
     if (this.net.ready) return fn();
     this.waiting = fn; // the last thing asked for
+    this.askAgain?.(); // it failed earlier: this is a reason to try once more
+    this.askAgain = null;
     document.body.classList.add("waiting");
     toast("The train's pulling in… loading the timetable", 120000);
   }
@@ -261,8 +266,10 @@ export class App {
   /** The timetable didn't come: say so, with a way to ask again. */
   timetableFailed(again: () => void) {
     document.body.classList.remove("waiting");
-    toast("We couldn't load the timetable. Check your connection?", 120000, { label: "Try again", run: again });
+    this.askAgain = again;
+    toast("We couldn't load the timetable. Check your connection?", 120000, { label: "Try again", run: () => this.whenReady(this.waiting ?? (() => {})) });
   }
+  private askAgain: (() => void) | null = null;
 
   /** The real roads to places without a station arrived: show them where they're on screen. */
   roadsReady() {
@@ -935,6 +942,12 @@ export class App {
     return origin ? ways.filter((w) => w.total !== null).concat(ways.filter((w) => w.total === null)) : ways;
   }
 
+  /** The nearest station by road to a place without one. */
+  private nearestTo(s: Spot) {
+    const c = closestStation(this.net, s, (p) => this.mainLine(p)) ?? closestStation(this.net, s, undefined, 2);
+    return c && { station: titleOf(c.place, null), km: c.road.km };
+  }
+
   /** Does any train other than a hill railway's toy train stop here? */
   private mainLine(p: Place) {
     return onMainLine(this.net, p);
@@ -954,12 +967,14 @@ export class App {
   }
 
   private spotsWeather: ([string, number | null, number[], number?] | null)[] | null = null;
-  private spotsWeatherLoad: Promise<void> | null = null;
+  private spotsWeatherAsked = false;
 
   /** The usual weather of a place without a station (its file is fetched the first time). */
   private spotWhen(s: Spot, month?: number) {
     if (!this.spotsWeather) {
-      this.spotsWeatherLoad ??= fetch(spotsWeatherUrl)
+      if (this.spotsWeatherAsked) return "";
+      this.spotsWeatherAsked = true;
+      fetch(spotsWeatherUrl)
         .then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.json();
@@ -969,7 +984,7 @@ export class App {
           if (this.open?.kind === "spot" || (!this.open && this.origin && this.list.mood === "hills")) this.renderPanel(false);
         })
         .catch(() => {
-          this.spotsWeatherLoad = null; // asked for again the next time it's needed
+          this.spotsWeatherAsked = false; // asked for again the next time it's needed
           if (!this.open && this.list.mood === "hills") toast("Couldn't load the hill towns without a station. Check your connection?", 6000, { label: "Try again", run: () => this.renderPanel(false) });
         });
       return "";
@@ -1356,6 +1371,7 @@ export class App {
         spot: s,
         from: this.origin ? titleOf(this.origin, null) : null,
         ways: this.spotWays(s, this.spotQuick !== s),
+        nearest: this.nearestTo(s),
         airports: nearestAirports(this.spots.airports, s, 2).map((a) => ({ code: a.airport.iata, name: a.airport.name, km: a.road.km, mins: a.road.mins })),
         summary: this.summaries.get(s.id) ?? null,
         weather: this.weatherAt(s.lat, s.lon, s.name, () => this.open?.kind === "spot" && this.open.spot === s),
@@ -1437,6 +1453,10 @@ export class App {
     for (const im of this.panel.querySelectorAll<HTMLImageElement>("img:not(.in)")) {
       if (shown?.has(im.src) || (im.complete && im.naturalWidth > 0)) im.classList.add("in");
     }
+    // the open tab stays in sight in its scrolling row
+    const row = this.panel.querySelector<HTMLElement>(".pills");
+    const tab = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (row && tab && tab.offsetLeft + tab.offsetWidth > row.clientWidth - 30) row.scrollLeft = tab.offsetLeft - 30;
     const s = scroller();
     // a new view rises in; the landing panel the page arrived with is drawn again in place
     if (s && fresh && !this.panel.hasAttribute("data-drawn")) s.classList.add("enter");

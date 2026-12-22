@@ -257,7 +257,7 @@ body[data-view="home"] .route { margin-top: 0; }
   .suggest { max-height: 44dvh; }
   /* looking at one thing (a place, a train, a story): the sheet gives its room to it, and From and
      To share one row until you tap one of them */
-  body:is([data-view="discover"], [data-view="story"], [data-view="saved"], [data-view="trip"]) .route { display: none; }
+  body:is([data-view="discover"], [data-view="story"], [data-view="saved"], [data-view="trip"]) .side > .route { display: none !important; }
   body:is([data-view="place"], [data-view="spot"], [data-view="train"]) .band { height: 8px; background-size: 27px 8px; }
   .route:not(:has(input:focus)):has(#from-input:not(:placeholder-shown)) { display: flex; }
   .route:not(:has(input:focus)):has(#from-input:not(:placeholder-shown)) .field { flex: 1 1 0; min-width: 0; height: 44px; }
@@ -301,7 +301,7 @@ body[data-view="home"] .route { margin-top: 0; }
 .tip { position: fixed; z-index: 20; pointer-events: none; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 13px; box-shadow: var(--shadow-sm); }
 .tip b { display: block; font: 400 15px/1.25 var(--f-name); }
 .tip span { opacity: 0.85; }
-.toast { position: fixed; z-index: 50; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: var(--shadow); animation: toast-in 0.3s var(--ease); }
+.toast { position: fixed; z-index: 50; width: max-content; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: var(--shadow); animation: toast-in 0.3s var(--ease); }
 .toast button { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-weight: 600; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (min-width: 721px) { .toast { left: calc(var(--side-w) + var(--gap) + (100vw - var(--side-w) - var(--gap)) / 2); } }

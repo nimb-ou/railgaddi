@@ -308,8 +308,10 @@ export async function openPosterSheet(info: PosterInfo, toast: (s: string) => vo
     // keep focus inside the dialog while it's open
     const items = [...sheet.querySelectorAll<HTMLElement>("button:not([disabled]):not([hidden])")];
     const i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.shiftKey && i <= 0) (e.preventDefault(), items[items.length - 1]?.focus());
-    else if (!e.shiftKey && i === items.length - 1) (e.preventDefault(), items[0]?.focus());
+    const next = e.shiftKey && i <= 0 ? items[items.length - 1] : !e.shiftKey && i === items.length - 1 ? items[0] : null;
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
   };
   document.addEventListener("keydown", onKey);
   sheet.querySelector<HTMLElement>("[data-ps=link]")!.focus();

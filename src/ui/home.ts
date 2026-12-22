@@ -209,7 +209,8 @@ export function exploreHtml(v: ExploreView) {
             </a></li>`,
           )
           .join("")}</ol>`
-      : v.noneLeave ? "" : `<p class="empty">${v.mood || v.good ? "Nothing like that on this ride. Try a longer ride, or another mood." : v.withGuides && v.places ? "None of these has a travel guide yet. Try “Every stop” under Fine-tune." : lens === "weekend" ? "No weekend trains from here, sadly. Try Overnight, or a longer ride." : "Nothing this close. Try a longer ride."}</p>`}
+      : v.noneLeave ? "" : `<p class="empty">${v.mood || v.good ? "Nothing like that on this ride. Try a longer ride, or another mood." : v.withGuides && v.places ? "None of these has a travel guide yet." : lens === "weekend" ? "No weekend trains from here, sadly. Try Overnight, or a longer ride." : "Nothing this close. Try a longer ride."}</p>`}
+    ${!shown.length && v.withGuides && v.places && !v.mood && !v.good ? `<button class="link-btn show-all" type="button" data-act="list-all">See the ${plural(v.places, "stop")} you can reach</button>` : ""}
     ${!v.showAll && v.items.length > shown.length ? `<button class="link-btn show-all" type="button" data-act="list-more">Show all ${v.items.length.toLocaleString("en-IN")}</button>` : ""}
     ${v.withGuides && v.showAll && v.items.length > 6 ? `<button class="link-btn show-all" type="button" data-act="list-all">See every stop, guide or not</button>` : ""}
     ${v.noneLeave ? "" : `<details class="fine"${tuned ? " open" : ""}>

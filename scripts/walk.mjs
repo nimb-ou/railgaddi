@@ -32,14 +32,14 @@ const VIEWS = [
   ["from-moods", "/from/bengaluru/?mood=hills"],
   ["from-shimla", "/from/delhi/?mood=hills"],
   ["from-fine", "/from/bengaluru/", ["click", ".fine summary"], ["scroll", 900]],
-  ["from-all", "/from/bengaluru/", ["click", "[data-act=list-more]"], ["scroll", 600]],
+  ["from-all", "/from/bengaluru/", ["wait", 900], ["click", "[data-act=list-more]"], ["scroll", 600]],
   ["from-tiny", "/from/kalka/?trains=toy"],
   ["place", "/from/bengaluru/to/hampi/"],
   ["place-end", "/from/bengaluru/to/hampi/", ["scroll", 700]],
   ["place-when", "/from/bengaluru/to/hampi/", ["click", "[data-tab=when]"], ["scroll", 500]],
   ["place-trains", "/from/bengaluru/to/hampi/", ["click", "[data-tab=trains]"], ["scroll", 500]],
   ["place-weather", "/from/bengaluru/to/hampi/", ["click", "[data-tab=weather]"], ["wait", 1500], ["scroll", 500]],
-  ["place-near", "/from/bengaluru/to/hampi/", ["click", "[data-tab=nearby]"], ["scroll", 500]],
+  ["place-near", "/from/bengaluru/to/mysuru/", ["click", "[data-tab=nearby]"], ["scroll", 500]],
   ["place-plain", "/from/bengaluru/to/tumakuru/"],
   ["train", "/from/bengaluru/to/hampi/", ["click", ".tk-train"]],
   ["train-end", "/from/bengaluru/to/hampi/", ["click", ".tk-train"], ["scroll", 5000]],
@@ -95,7 +95,7 @@ async function run({ w, t, v: [name, path, ...steps] }) {
         await wait(ok === true ? 600 : 0);
       } else if (kind === "type") {
         await page.click(a);
-        for (const part of b.split(/(\n)/)) part === "\n" ? await page.keyboard.press("Enter") : await page.keyboard.type(part, { delay: 25 });
+        for (const part of b.split(/(\n)/)) await (part === "\n" ? page.keyboard.press("Enter") : page.keyboard.type(part, { delay: 25 }));
         await wait(600);
       } else if (kind === "scroll") await page.evaluate((y) => document.querySelector(".panel-scroll")?.scrollTo(0, y), a);
       else if (kind === "key") await page.keyboard.press(a);

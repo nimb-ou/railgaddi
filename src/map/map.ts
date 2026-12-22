@@ -795,12 +795,12 @@ export class RailMap {
 
   private boundsOf(idx: number[]) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const self = this;
+    const { ok, sx, sy } = this;
     const api = {
       add(i: number) {
-        if (!self.ok[i]) return;
-        x0 = Math.min(x0, self.sx[i]); x1 = Math.max(x1, self.sx[i]);
-        y0 = Math.min(y0, self.sy[i]); y1 = Math.max(y1, self.sy[i]);
+        if (!ok[i]) return;
+        x0 = Math.min(x0, sx[i]); x1 = Math.max(x1, sx[i]);
+        y0 = Math.min(y0, sy[i]); y1 = Math.max(y1, sy[i]);
       },
       addXY(x: number, y: number) {
         x0 = Math.min(x0, x); x1 = Math.max(x1, x);
@@ -1575,6 +1575,13 @@ export class RailMap {
     // keep clear of the photos and their names
     const R = this.radius();
     const placed: [number, number, number, number][] = [...this.shown.values()].filter((s) => s.alpha > 0.5).map((s) => [s.x - R - 4, s.y - R - 4, s.x + R + 4, s.y + R + 44]);
+    if (this.origin && this.ok[this.origin.anchor]) {
+      // and of your station's board
+      const ox = this.tf.applyX(this.sx[this.origin.anchor]), oy = this.tf.applyY(this.sy[this.origin.anchor]);
+      const [bw, bh] = this.originBoardSize(this.origin);
+      placed.push([ox - bw / 2 - 4, oy - bh - 6, ox + bw / 2 + 4, oy - 2]);
+    }
+    placed.push(...this.safe.map((r): [number, number, number, number] => [r.left, r.top, r.right, r.bottom])); // and of the panel and the weather card
     for (const l of this.weather!.labels) {
       const x = this.tf.applyX(l.x), y = this.tf.applyY(l.y);
       if (x < 10 || y < 10 || x > this.w - 10 || y > this.h - 10) continue;
@@ -1582,7 +1589,6 @@ export class RailMap {
       const w = ctx.measureText(l.text).width + 10;
       const box: [number, number, number, number] = [x - w / 2, y - 10, x + w / 2, y + 10];
       if (placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      if (this.safe.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom)) continue;
       placed.push(box);
       ctx.fillStyle = this.c.board;
       ctx.globalAlpha = 0.9;

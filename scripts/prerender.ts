@@ -16,7 +16,7 @@ import { buildGuideIndex, worthwhile, type ArticleDetail, type GuideView, type P
 import { records } from "../src/core/numbers";
 import { rankPlaces, sameTown } from "../src/core/rank";
 import { buildSlugs, titleOf } from "../src/core/slugs";
-import { Spots, nearestAirports, nearestStations } from "../src/core/spots";
+import { Spots, closestStation, nearestAirports, nearestStations } from "../src/core/spots";
 import { arrivals, departures, newerBetween, type Leg } from "../src/core/trips";
 import { homeHtml, landingView } from "../src/ui/home";
 import { photoUrl } from "../src/ui/photos";
@@ -359,7 +359,7 @@ for (const s of spots.list.filter((x) => x.pop >= 20000 || x.pop === 0)) {
   if (!ways.length) continue;
   const air = nearestAirports(spots.airports, s, 1)[0];
   const best = ways[0];
-  const near = ways.reduce((x, y) => (y.road.km < x.road.km ? y : x));
+  const near = closestStation(net, s, (p) => onMainLine(net, p)) ?? ways[0];
   render({
     path: `/to/${s.id}/`,
     panel: {

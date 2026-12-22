@@ -183,7 +183,7 @@ export function decodeStations(meta: MetaFile): Network {
 
   // places: curated multi-station cities, then every other station on its own
   const places = new Map<string, Place>();
-  const placeOf: Place[] = new Array(stations.length);
+  const placeOf: Place[] = Array.from({ length: stations.length });
   for (const c of meta.cities) {
     const anchor = c.stations.find((m) => stations[m].lat !== null) ?? c.stations[0];
     const p: Place = {
@@ -272,7 +272,7 @@ function* timetableSteps(net: Network, meta: MetaFile, timetable: ArrayBuffer, n
   const DEP = new Int32Array(nH);
   const DIST = new Int32Array(nH);
   const KM = new Float32Array(nH);
-  const trains: Train[] = new Array(nT);
+  const trains: Train[] = Array.from({ length: nT });
   for (let t = 0; t < nT; t++) {
     if (t && t % SLICE === 0) yield;
     const a0 = start[t];

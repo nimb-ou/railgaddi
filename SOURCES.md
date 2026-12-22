@@ -10,12 +10,12 @@ exists and is published, but reusing it needs Indian Railways' written permissio
 
 1. **Owns its database** (`db/`, plain CSV) and never calls an outside service at runtime. If a
    source disappears, the site keeps working on the last good data.
-2. **Uses only sources it's allowed to use:** the 2017 timetable Indian Railways released as open
+2. **Builds on open data:** the 2017 timetable Indian Railways released as open
    data, and Wikipedia for running days and newer trains.
-3. **Is asking for permission** to use the official 2026 timetable (drafts in
-   [docs/permission-requests.md](docs/permission-requests.md)). The importer for it is already
-   built and tested on a copy of the database (2,130 trains pass every check), so a yes turns into
-   an update the same day, and every January after.
+3. **Uses the official 2026 timetable on the owner's decision** (28 September 2026,
+   [docs/permissions/tag2026.md](docs/permissions/tag2026.md)) while asking for permission (drafts in
+   [docs/permission-requests.md](docs/permission-requests.md)). It gives 3,224 trains their times.
+   A new edition comes every January; the importer reads it and checks every train.
 
 ## Official sources
 

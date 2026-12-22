@@ -196,6 +196,10 @@ export class TripPlanner {
     const today = isoDay();
     const day = (m: number) => dayLabel(dayAfter(this.date, m));
     const n = this.stops.length;
+    const first = (r: (typeof READY)[number]) => {
+      const s = host.stopOf(r.stops[0]);
+      return s?.kind === "place" ? s.place : null;
+    };
     return {
       date: this.date,
       today,
@@ -221,8 +225,9 @@ export class TripPlanner {
       search: searchField("trip", { icon: "plus", placeholder: n ? "Add a stop: city, station or town" : "Where do you start?", label: n ? "Add a stop" : "Where do you start?", list: "Places to add" }),
       starts: n ? [] : host.starts().map((p) => ({ name: host.name(p), slug: host.slugOf(p), photo: host.photoOf(p) })),
       ready: n ? [] : READY.map((r) => {
-        const last = host.stopOf(r.stops[r.stops.length - 2]);
-        return { title: r.title, note: r.note, photo: last?.kind === "place" ? host.photoOf(last.place) : null };
+        // the trip's face: its furthest stop with a photo, not where you set off from
+        const photos = r.stops.slice(1).map((s) => host.stopOf(s)).flatMap((s) => (s?.kind === "place" && s.place !== first(r) ? [host.photoOf(s.place)] : []));
+        return { title: r.title, note: r.note, photo: photos.filter(Boolean).pop() ?? null };
       }),
     };
   }

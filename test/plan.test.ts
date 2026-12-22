@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nearestStations, road, wholeRoad } from "../src/core/spots";
+import { closestStation, nearestStations, road, wholeRoad } from "../src/core/spots";
 import { planTrip, rideKey, type TripStop } from "../src/core/tripplan";
 import { arrivals, departures, kindOf } from "../src/core/trips";
 import { describe as weatherWords } from "../src/core/weather";
@@ -34,6 +34,12 @@ describe("places without a station", () => {
     expect(names.some((n) => /Aluva|Ernakulam|Kochi/.test(n)), names.join(", ")).toBe(true);
     const kodai = nearestStations(net, spots.find("kodaikanal")!, 4).map((c) => c.place.name);
     expect(kodai.some((n) => /Kodaikanal Road|Dindigul|Palani|Madurai/.test(n)), kodai.join(", ")).toBe(true);
+  });
+
+  it("says which station is nearest, though another may be the one to take", () => {
+    const m = spots.find("madikeri")!;
+    expect(closestStation(net, m)?.place.name).toMatch(/Subrahmanya/);
+    expect(nearestStations(net, m, 4).map((c) => c.place.name)).toContain("Mysuru");
   });
 
   it("estimates roads as longer and slower than a straight line, more so in the hills", () => {

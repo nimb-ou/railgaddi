@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "lint": "oxlint src scripts test worker",
+    "check": "npm run typecheck && npm run lint && npm test",
     "icons": "node scripts/make-icons.mjs",
     "shot": "node scripts/shot.mjs",
     "predev": "node scripts/compress-data.mjs",
@@ -20,6 +22,7 @@
     "@types/node": "^22.0.0",
     "@types/topojson-client": "^3.1.5",
     "@types/topojson-specification": "^1.0.5",
+    "oxlint": "^1.99.0",
     "puppeteer-core": "^25.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
@@ -46,6 +49,6 @@
   "description": "Pick your station and see every place in India a train can take you without changing.",
   "license": "MIT",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   }
 }
