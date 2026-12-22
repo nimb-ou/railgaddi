@@ -236,6 +236,17 @@ def same_ends(no, a, b):
     ours = {city_of(ends[no][0]), city_of(ends[no][1])}
     return ours == {city_of(a), city_of(b)}
 
+# trains we have that run under a new number now: their articles don't describe new trains
+RENUMBERED = {o["value"] for o in read_table("overrides") if o["field"] == "number"}
+TOP_SPEED = 130  # km/h on average is beyond any train in India: one of the article's figures is wrong
+
+
+def believable_km(km, mins):
+    """An article's distance, unless its own journey time makes it impossible (it gave Mangaluru to
+    Madgaon as 670 km in 4 h 35 m: the way there and back)."""
+    return "" if km and mins and km / mins * 60 > TOP_SPEED else km
+
+
 INDIA = re.compile(r"indian railways|railway zone|\b(northern|southern|eastern|western|central|north|south|east|west)[a-z ]*railway", re.I)
 stats = Counter()
 newer = []
@@ -255,7 +266,7 @@ for title, text in texts.items():
     for no in nos:
         if no in masks:
             days_for.setdefault(no, set()).add((masks[no], title, same_ends(no, a, b)))
-    known = [n for n in nos if n in trains]
+    known = [n for n in nos if n in trains or n in RENUMBERED]
     if known:
         stats["already in timetable"] += 1
         continue
@@ -272,7 +283,7 @@ for title, text in texts.items():
         "numbers": "/".join(nos[:2]), "name": name, "type": kind, "from": a, "to": b,
         "days": days_text(common.pop()) if len(common) == 1 and len(masks) == len(nos[:2]) else "",
         "per_week": per_week or "", "minutes": minutes(plain(box.get("journeytime", ""))) or "",
-        "km": int(number(plain(box.get("distance", "")))) or "", "stops": int(number(plain(box.get("stops", "")))) or "",
+        "km": believable_km(int(number(plain(box.get("distance", "")))) or "", minutes(plain(box.get("journeytime", "")))), "stops": int(number(plain(box.get("stops", "")))) or "",
         "src": f"wikipedia:{title}",
     })
     stats["new, added"] += 1

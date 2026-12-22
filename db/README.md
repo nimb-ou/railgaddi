@@ -11,7 +11,7 @@ never calls an outside service, so no API outage can break it.
 | `halts.csv` | stop of a train | `number`, `seq` (1, 2, 3…), `station`, `arr`, `dep`, `km` (official distance from the train's origin), `approx` (`1` = times estimated) |
 | `paths.csv` | stretch between two halts | `number`, `after` (halt `seq`), `via` (stations passed without stopping, for drawing the line) |
 | `newer_trains.csv` | train we know runs but have no halts for | `numbers`, `name`, `type`, `from`, `to`, `days`, `per_week`, `minutes`, `km`, `stops`, `src` |
-| `overrides.csv` | hand correction | `number`, `field` (`name`, `type` or `days`), `value`, `reason` |
+| `overrides.csv` | hand correction | `number`, `field` (`name`, `type`, `days`, or `number` for a train renumbered since), `value`, `reason` |
 | `station_overrides.csv` | hand correction to a station | `code`, `field` (`name`, `hi`, `local` or `state`), `value`, `reason` |
 | `same_station.csv` | second code of a station that already has one (its metre-gauge side, a code from before a rename) | `code`, `is` (the code it's shown under), `reason` |
 | `retired.csv` | older-timetable train the newer book doesn't list under its number | `number`, `name`, `status` (`duplicate`: renumbered, the new number has newer times, left out; `unlisted`: no match, kept and flagged), `reason` |

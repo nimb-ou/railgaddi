@@ -102,7 +102,7 @@ the sources listed with each story; the rest was read, not checked.
 - [x] **X3** S2 · A trip's stop found by the online search was lost from the link. Its position is kept.
 - [x] **X4** S2 · Trip names covered each other on the map; weather labels covered the station board.
 - [x] **X5** S2 · Facts that no longer held: Howrah's platforms, the Gatimaan's 160 km/h (130 since June 2024), the Konkan line's figures.
-- [-] **X6** S3 · 17 known problems in development tools (none ships): the fix is a breaking change to the build tools. For the next upgrade.
+- [x] **X6** S3 · Known problems in development tools (none ships): 13 of 17 fixed with safe updates. The last 4 share one cause, in the offline-copy plugin, with no fixed version yet.
 
 ## Not checked
 
@@ -115,4 +115,4 @@ the sources listed with each story; the rest was read, not checked.
 
 - [b] Permission for *Trains at a Glance* 2026: the letters are drafted in `docs/permissions/`; the owner sends them.
 - [b] A domain, Cloudflare, and Google sign-in: need accounts and keys.
-- [b] Pull request 2, the monthly timetable check: GitHub waits for the owner to approve its run.
+- [x] Pull request 2, the monthly timetable check: run again in December, read and merged on the owner's word. The Netaji Express now has its new number (13051/13052, since April 2026); two impossible distances from Wikipedia are left out, and the importer refuses such figures.

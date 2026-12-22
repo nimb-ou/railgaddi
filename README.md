@@ -181,12 +181,12 @@ Every Wikimedia response is cached in `raw/`, so re-runs only ask for what is ne
   and the passenger and local trains it doesn't cover, keep their 2017 times. Small stops the book
   leaves out are kept from 2017 at estimated times, marked "~". The site says where each train's
   times come from and links to NTES.
-- **Running days** are known for 3,429 trains; the rest are treated as daily.
+- **Running days** are known for 3,428 trains; the rest are treated as daily.
 - **Trains the 2026 book doesn't list.** 102 trains of the older timetable were renumbered and
   appear under their new number, so the old copies are left out; 16 more were renumbered
   without readable 2026 times and keep their 2017 stops under the new number. 254 match nothing
   in the book (withdrawn, or rerouted too much to tell): they stay, and their page says so.
-- **136 trains** known from Wikipedia are listed between their end stations but aren't on the
+- **144 trains** known from Wikipedia are listed between their end stations but aren't on the
   map, because their halts and times aren't in either timetable.
 - About 160 stations have no known position; their trains list them, but they aren't drawn.
 - **Road distances** are real (OpenStreetMap, routed with OSRM) for about 1,300 places without

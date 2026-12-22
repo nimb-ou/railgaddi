@@ -56,8 +56,13 @@ train_rows = {r["number"]: r for r in read_table("trains")}
 for o in read_table("overrides"):  # hand corrections win over every importer
     if o["number"] not in train_rows:
         sys.exit(f"overrides.csv: unknown train {o['number']}")
-    if o["field"] not in ("name", "type", "days"):
+    if o["field"] not in ("name", "type", "days", "number"):
         sys.exit(f"overrides.csv: can't override {o['field']!r}")
+    if o["field"] == "number":  # renumbered since the book was printed: the same train, shown under its new number
+        if o["value"] in train_rows:
+            sys.exit(f"overrides.csv: {o['number']} can't become {o['value']}, which is another train")
+        train_rows[o["number"]]["now"] = o["value"]
+        continue
     train_rows[o["number"]][o["field"]] = o["value"]
     if o["field"] == "days":
         train_rows[o["number"]]["days_src"] = "override"
@@ -230,7 +235,7 @@ for no in sorted(train_rows):
     # NJP and Pathankot are big stations too: a toy train keeps to its line, and its hill end is on it
     if kind in ("Pass", "DEMU", "Exp", "Spl") and any(codes <= line and len(codes & line) >= 2 and codes - {"NJP", "SGUJ", "PTK", "PTKC", "KLK", "MTP", "NRL"} for line in HERITAGE.values()):
         kind = "Toy"
-    trains.append(dict(number=no, name=name, type=kind, days=days_mask(t["days"]), src=src, stops=stops))
+    trains.append(dict(number=t.get("now", no), name=name, type=kind, days=days_mask(t["days"]), src=src, stops=stops))
 
 newer = read_table("newer_trains")
 for n in newer:

@@ -23,7 +23,7 @@ follow-up, and consider a letter to the same office (addresses below).
 > train goes, with photos, what to see there, and the trains that run. It sells nothing, has no
 > advertising, and sends people to NTES and IRCTC for live information and booking.
 >
-> While building the site I have used timings from *Trains at a Glance 2026* for about 3,250
+> While building the site I have used timings from *Trains at a Glance 2026* for about 3,200
 > Mail/Express and premium trains, alongside the 2017 timetable published on data.gov.in for the
 > rest. The book notes that timings may not be reproduced without written permission, so I am
 > writing to request that permission. If you would prefer that I not use them, I will remove
