@@ -12,7 +12,7 @@ const BASE = (process.argv[3] ?? "http://localhost:4173").replace(/\/$/, "");
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const widths = (process.env.WIDTHS ?? "375,1440").split(",");
 const themes = (process.env.THEMES ?? "day").split(",");
-const AT_ONCE = Number(process.env.AT_ONCE ?? 10);
+const AT_ONCE = Number(process.env.AT_ONCE ?? 5); // more than this and Chrome itself can stall or quit
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // axe-core: Lighthouse's copy, from the npx cache (no extra dependency for the site)
@@ -68,7 +68,7 @@ const VIEWS = [
 
 const jobs = widths.flatMap((w) => themes.flatMap((t) => VIEWS.filter(([n]) => !ONLY || ONLY.test(n)).map((v) => ({ w, t, v }))));
 const report = {};
-const browser = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: "new", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"] });
+const browser = await puppeteer.launch({ protocolTimeout: 40000, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: "new", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"] });
 
 async function run({ w, t, v: [name, path, ...steps] }) {
   const key = `${name}-${w}${t === "day" ? "" : `-${t}`}`;
@@ -129,7 +129,7 @@ async function run({ w, t, v: [name, path, ...steps] }) {
   } catch (e) {
     report[key] = { errors: [...errors, `stopped: ${e.message}`], axe: [] };
   }
-  await ctx.close();
+  await ctx.close().catch(() => {}); // a browser that has gone says so in the next view
 }
 
 const started = Date.now();
