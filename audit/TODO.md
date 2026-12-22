@@ -103,16 +103,20 @@ the sources listed with each story; the rest was read, not checked.
 - [x] **X4** S2 · Trip names covered each other on the map; weather labels covered the station board.
 - [x] **X5** S2 · Facts that no longer held: Howrah's platforms, the Gatimaan's 160 km/h (130 since June 2024), the Konkan line's figures.
 - [x] **X6** S3 · Known problems in development tools (none ships): 13 of 17 fixed with safe updates. The last 4 share one cause, in the offline-copy plugin, with no fixed version yet.
+- [x] **X7** S1 · iPhone Safari: opening the keyboard pushed the search box under the clock, or hid all but one answer. On phones a search field now goes to the top with its answers above the keyboard, on the home page, places and trips.
+- [x] **X8** S1 · Phones: after picking a station the sheet stayed at full height over the map that had just lit up. It goes back to half.
+- [x] **X9** S3 · Safari's own bar stayed cream when you picked night colours.
+- [x] **X10** S3 · The check scripts could hang after finishing, waiting for Chrome to close.
 
 ## Not checked
 
 - Sign-in with Google and account deletion: they need the owner's keys. The delete question was rebuilt and never pressed for real.
-- A real phone, Safari and Firefox: everything here is Chrome, at phone sizes.
+- A real phone, Safari on a Mac, and Firefox. iPhone Safari was checked in Apple's simulator on 22 December (home, search, places, trips, weather, stories, saved, night); the full page walk is Chrome.
 - Facts: nine of the most changeable groups were checked on 22 December; the rest rest on the September and October checks.
 - About 4,260 trains keep times from 2017. The site says so on each; nobody can confirm them from an open source.
 
 ## Blocked on the owner
 
-- [b] Permission for *Trains at a Glance* 2026: the letters are drafted in `docs/permissions/`; the owner sends them.
+- [b] Permission for *Trains at a Glance* 2026: both letters (`docs/permission-requests.md`) are in the owner's Gmail drafts since 22 December; the owner sends them.
 - [b] A domain, Cloudflare, and Google sign-in: need accounts and keys.
 - [x] Pull request 2, the monthly timetable check: run again in December, read and merged on the owner's word. The Netaji Express now has its new number (13051/13052, since April 2026); two impossible distances from Wikipedia are left out, and the importer refuses such figures.

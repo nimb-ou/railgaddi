@@ -135,7 +135,9 @@ async function run({ w, t, v: [name, path, ...steps] }) {
 const started = Date.now();
 const queue = [...jobs];
 await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (queue.length) await run(queue.shift()); }));
-await browser.close();
+// Chrome sometimes never answers a polite close: give it five seconds
+await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
+browser.process()?.kill("SIGKILL");
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
 // each problem once, with the views it's in
 let axeNodes = 0;
@@ -151,3 +153,4 @@ for (const [k, r] of Object.entries(report).sort()) {
 }
 for (const [what, views] of seen) console.log(`${what}\n    in ${views.length}: ${views.slice(0, 5).join(", ")}${views.length > 5 ? "…" : ""}`);
 console.log(`${jobs.length} views in ${Math.round((Date.now() - started) / 1000)} s; axe: ${axeNodes} nodes; errors: ${Object.values(report).reduce((a, r) => a + r.errors.length, 0)}`);
+process.exit(0);

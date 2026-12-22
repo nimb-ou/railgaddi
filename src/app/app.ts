@@ -145,7 +145,6 @@ export class App {
       if (input.value.trim() && input.value !== input.defaultValue) input.dispatchEvent(new Event("input"));
       input.addEventListener("focus", () => {
         input.select();
-        if (narrow()) this.sheet.expand(true);
       });
       // typed something and left without picking: put back what's picked; emptied it: clear that end
       input.addEventListener("change", () => {
@@ -466,6 +465,7 @@ export class App {
     if ($("hello").classList.contains("miss")) this.greet();
     if (this.mode === "trip") this.setMode("explore", false, false);
     if (p === this.destination()) this.closePanel({ push: false, refit: false }); // "from" the place you were looking at
+    if (narrow()) this.sheet.expand(false); // typing raised it: show the map that just lit up
     this.setOrigin(p, { push: true });
   }
 

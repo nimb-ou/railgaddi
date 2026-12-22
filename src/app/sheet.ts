@@ -9,6 +9,51 @@ export class Sheet {
   /** `moved` runs once the sheet is on its way to a new height, so the map can make room. */
   constructor(private side: HTMLElement, private moved: () => void) {
     this.setup();
+    this.makeRoomToType();
+    this.keepFieldInSight();
+  }
+
+  /** Typing in a search field: the sheet at full height, the greeting out of the way and the field
+   *  at the top, so its answers show above the keyboard. Afterwards the sheet goes back. */
+  private makeRoomToType() {
+    const b = document.body.classList;
+    const typed = (el: EventTarget | null): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === "search" && this.side.contains(el);
+    let wasFull = false;
+    this.side.addEventListener("focusin", (e) => {
+      if (!narrow() || !typed(e.target)) return;
+      if (!b.contains("typing")) wasFull = b.contains("sheet-full");
+      b.add("typing");
+      this.expand(true);
+      const scroller = e.target.closest(".panel-scroll");
+      if (scroller) scroller.scrollTop += e.target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 24;
+    });
+    const done = () => {
+      if (!b.contains("typing")) return;
+      b.remove("typing");
+      if (!wasFull && b.contains("sheet-full")) this.expand(false);
+    };
+    // picked an answer: at once, so the map is drawn for the room it will have
+    this.side.addEventListener("picked", done);
+    // left without picking: a moment later, so that what you tapped is still under your finger
+    this.side.addEventListener("focusout", () => setTimeout(() => {
+      if (!typed(document.activeElement)) done();
+    }, 250));
+  }
+
+  /** An iPhone pushes the page up to clear the keyboard, going by where the field was before the
+   *  sheet grew: it would end up under the clock. Once both have settled, bring it back down. */
+  private keepFieldInSight() {
+    const vv = window.visualViewport;
+    let timer = 0;
+    vv?.addEventListener("resize", () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const f = document.activeElement;
+        if (!narrow() || !(f instanceof HTMLInputElement) || !this.side.contains(f) || vv.scale > 1.01) return;
+        const over = parseFloat(getComputedStyle(f).scrollMarginTop) - (f.getBoundingClientRect().top - vv.offsetTop);
+        if (over > 1) window.scrollBy(0, -over);
+      }, 360); // the sheet takes 320 ms
+    });
   }
 
   /** Where the sheet's top edge is going, not where it is mid-slide (heights as in style.css). */

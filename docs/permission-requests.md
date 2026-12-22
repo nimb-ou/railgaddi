@@ -89,6 +89,8 @@ account).
 
 ## Where things stand
 
+Both letters are in the owner's Gmail drafts since 22 December 2026, not yet sent.
+
 *Trains at a Glance 2026* is already merged, on the owner's decision of 2026-09-28, recorded in
 [permissions/tag2026.md](permissions/tag2026.md). The emails above say so. When the reply comes:
 

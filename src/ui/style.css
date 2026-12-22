@@ -252,8 +252,12 @@ body[data-view="home"] .route { margin-top: 0; }
   .grip { height: 28px; }
   .ask { padding: 12px 18px 0; }
   .ask-q { font-size: 26px; margin-bottom: 12px; }
+  body.typing .ask { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); } /* still there for screen readers */
+  body.typing .panel-scroll { padding-bottom: 80dvh; } /* room to bring a field to the top */
+  body.typing[data-view="home"] .route { margin-top: 12px; }
   .route { margin: 4px 14px 10px; }
   .field { height: 48px; }
+  .side input { scroll-margin-top: calc(24px + env(safe-area-inset-top, 0px)); } /* read by sheet.ts */
   .suggest { max-height: 44dvh; }
   /* looking at one thing (a place, a train, a story): the sheet gives its room to it, and From and
      To share one row until you tap one of them */

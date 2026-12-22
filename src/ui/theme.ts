@@ -24,6 +24,8 @@ export function savedTheme(): ThemeId {
 
 export function applyTheme(id: ThemeId) {
   document.documentElement.dataset.theme = id;
+  // the browser's own bars follow what you picked here, not the phone's day or night (--paper in style.css)
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = id === "night" ? "#141b33" : "#f8f2e7"));
   try {
     localStorage.setItem(KEY, id);
   } catch {

@@ -187,6 +187,7 @@ export class SearchBox {
     this.results = [];
     this.close();
     this.input.blur();
+    this.input.dispatchEvent(new Event("picked", { bubbles: true })); // the sheet makes room for the map again
     if (it.r) this.opts.onRoute?.(it.r.from, it.r.to);
     else if (it.t) this.opts.onTrain?.(it.t);
     else if (it.s) this.opts.onSpot?.(it.s);

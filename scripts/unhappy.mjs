@@ -54,5 +54,8 @@ await Promise.all(Array.from({ length: 8 }, async () => {
     await ctx.close();
   }
 }));
-await browser.close();
+// Chrome sometimes never answers a polite close: give it five seconds
+await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
+browser.process()?.kill("SIGKILL");
 console.log(out.sort().join("\n"));
+process.exit(0);
