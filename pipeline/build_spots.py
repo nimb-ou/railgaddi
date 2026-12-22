@@ -26,6 +26,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from db import STATE_NOW, read_table  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 GEO = ROOT / "raw" / "geo"
 csv.field_size_limit(10**8)
@@ -38,9 +40,11 @@ def hav(a, b):
 
 
 # stations with trains: how many different trains stop at each
+same = {r["code"]: r["is"] for r in read_table("same_station")}  # one station under two codes
 trains_at = Counter()
 seen = set()
 for r in csv.DictReader(open(ROOT / "db" / "halts.csv")):
+    r["station"] = same.get(r["station"], r["station"])
     k = (r["number"], r["station"])
     if k not in seen:
         seen.add(k)
@@ -118,6 +122,7 @@ for line in open(GEO / "cities1000.txt", encoding="utf-8"):
         continue
     name, lat, lon, pop = f[2], float(f[4]), float(f[5]), int(f[14] or 0)
     state = STATE_FIX.get(states.get(f[10], ""), states.get(f[10], ""))
+    state = STATE_NOW.get(state, state)
     # GeoNames gives some district seats their district's population: rank by it, don't show it
     doubtful = pop >= 150000 and f[7] not in ("PPLA", "PPLC")
     old = name if name in RENAME else ""
@@ -125,7 +130,7 @@ for line in open(GEO / "cities1000.txt", encoding="utf-8"):
 
 extra = json.load(open(ROOT / "content" / "spots.json"))
 for e in extra["extra"]:
-    towns.append({"name": e["name"], "state": e["state"], "lat": e["lat"], "lon": e["lon"], "pop": 0, "aka": e.get("aka", "")})
+    towns.append({"name": e["name"], "state": STATE_NOW.get(e["state"], e["state"]), "lat": e["lat"], "lon": e["lon"], "pop": 0, "aka": e.get("aka", "")})
 
 kept, why = [], Counter()
 names_kept = set()
@@ -167,7 +172,10 @@ for t in kept:
     t["local"] = local_station((t["lat"], t["lon"]))
     t["local"] = RENAME.get(t["local"], t["local"])  # the station's name as the town's: Theni
     r = roads.get(f"{round(t['lat'], 4)},{round(t['lon'], 4)}")
-    t["roads"] = ";".join(f"{k} {km} {mins}" for k, km, mins in r) if r is not None else None
+    known = {}
+    for k, km, mins in r or []:
+        known.setdefault(same.get(k, k), (km, mins))
+    t["roads"] = ";".join(f"{k} {km} {mins}" for k, (km, mins) in known.items()) if r is not None else None
     with_roads += r is not None
 print(f"with real roads: {with_roads}; with only a local station: {sum(1 for t in kept if t['local'])}")
 

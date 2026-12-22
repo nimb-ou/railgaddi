@@ -13,6 +13,9 @@ from pathlib import Path
 
 # RAILGADDI_DB points the pipeline at another copy of the database (to try an import safely)
 DB = Path(os.environ.get("RAILGADDI_DB") or Path(__file__).resolve().parent.parent / "db")
+# states whose official name changed after our sources: Kerala became Keralam on 25 August 2026
+# (Kerala (Alteration of Name) Act, 2026); db/ keeps the names as sourced, the site shows today's
+STATE_NOW = {"Kerala": "Keralam", "Andaman and Nicobar": "Andaman and Nicobar Islands"}
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 COLUMNS = {
@@ -23,6 +26,7 @@ COLUMNS = {
     "newer_trains": ["numbers", "name", "type", "from", "to", "days", "per_week", "minutes", "km", "stops", "src"],
     "overrides": ["number", "field", "value", "reason"],
     "renames": ["old", "new", "old_name", "since"],
+    "same_station": ["code", "is", "reason"],
     "station_overrides": ["code", "field", "value", "reason"],
     "retired": ["number", "name", "status", "reason"],
     "renumbered": ["old", "new", "name", "since"],

@@ -16,7 +16,7 @@ from array import array
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from db import days_mask, parse_time, read_table
+from db import STATE_NOW, days_mask, parse_time, read_table
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECK = "--check" in sys.argv
@@ -46,6 +46,7 @@ for r in read_table("stations"):
     stations[r["code"]] = dict(code=r["code"], name=r["name"], state=r["state"], hi=r["hi"] or None, local=r["local"] or None,
                                lat=float(r["lat"]) if r["lat"] else None, lon=float(r["lon"]) if r["lon"] else None)
 
+sourced_name = {c: s["name"] for c, s in stations.items()}
 for o in read_table("station_overrides"):  # hand corrections to stations, like overrides.csv for trains
     if o["code"] not in stations or o["field"] not in ("name", "hi", "local", "state", "lat", "lon"):
         sys.exit(f"station_overrides.csv: can't set {o['field']!r} on {o['code']!r}")
@@ -62,9 +63,15 @@ for o in read_table("overrides"):  # hand corrections win over every importer
         train_rows[o["number"]]["days_src"] = "override"
 
 halts = defaultdict(list)
+# one station filed under two codes (a metre-gauge side, a code from before a rename) is one place
+same = {r["code"]: r["is"] for r in read_table("same_station")}
+for a, b in same.items():
+    if a not in stations or b not in stations or b in same:
+        sys.exit(f"same_station.csv: {a} -> {b} isn't a pair of known stations")
 for r in read_table("halts"):
+    r["station"] = same.get(r["station"], r["station"])
     halts[r["number"]].append(r)
-via = {(r["number"], int(r["after"])): r["via"].split() for r in read_table("paths")}
+via = {(r["number"], int(r["after"])): [same.get(c, c) for c in r["via"].split()] for r in read_table("paths")}
 
 KEEP_CAPS = {"MEMU", "DEMU", "CSMT", "SMVT", "SMVB", "LOKMANYA"} - {"LOKMANYA"}
 
@@ -226,6 +233,8 @@ for no in sorted(train_rows):
     trains.append(dict(number=no, name=name, type=kind, days=days_mask(t["days"]), src=src, stops=stops))
 
 newer = read_table("newer_trains")
+for n in newer:
+    n["from"], n["to"] = same.get(n["from"], n["from"]), same.get(n["to"], n["to"])
 SOURCES = {
     "ogd2017": "the 2017 timetable (data.gov.in)",
     "ogd2017-unlisted": "the 2017 timetable (data.gov.in). The 2026 timetable doesn't list this train number: it may have been renumbered, changed or withdrawn",
@@ -243,6 +252,12 @@ cities = json.load(open(ROOT / "pipeline" / "cities.json"))
 # stations renamed since cities.json was written keep their place in their city (Habibganj HBJ is
 # Bhopal's Rani Kamlapati RKMP); the app also finds them by their old name
 renames = {r["old"]: r for r in read_table("renames")}
+for a, b in same.items():
+    renames[a] = {"old": a, "new": b, "old_name": stations[a]["name"]}
+# a station that kept its code but changed its name: still found by the old one, in search and in old links
+for o in read_table("station_overrides"):
+    if o["field"] == "name" and o["reason"].startswith("Renamed"):
+        renames.setdefault(f"{o['code']}:was", {"old": o["code"], "new": o["code"], "old_name": sourced_name[o["code"]]})
 
 
 def current(c):
@@ -262,6 +277,8 @@ for t in trains:
 used = sorted({s[0] for t in trains for s in t["stops"]} | {c for n in newer for c in (n["from"], n["to"]) if c in stations},
              key=lambda c: (-halt_count[c], c))
 idx = {c: i for i, c in enumerate(used)}
+for s in stations.values():
+    s["state"] = STATE_NOW.get(s["state"], s["state"])
 states = sorted({stations[c]["state"] for c in used})
 sidx = {s: i for i, s in enumerate(states)}
 types = sorted({t["type"] for t in trains})
@@ -287,6 +304,7 @@ for c in cities:
         print(f"  {c['id']}: not in timetable {missing}")
     members = [idx[k] for k in codes if k in idx]
     if members:
+        c["state"] = STATE_NOW.get(c["state"], c["state"])
         out_cities.append({k: c[k] for k in ("id", "name", "hi", "aka", "state")} | {"local": c.get("local", ""), "stations": members})
 
 # ---------- write: meta.json (names), timetable.bin (halts), paths.bin (drawing geometry) ----------

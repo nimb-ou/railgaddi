@@ -6,7 +6,7 @@ TCR,hi,त्रिशूर,the Hindi name without the bank's name run into it
 SCL,name,Silchar,"the station's name in the timetable; OpenStreetMap has ""Bhasha Shahid"", from a proposed renaming"
 RDDE,name,Rathdhana,"the station's name in the timetable; OpenStreetMap has a neighbouring village, Barota"
 BUGY,name,Bugia,"the station's name in the timetable; OpenStreetMap has ""MASANIWALA"""
-SME,name,Shivamogga Town,"OpenStreetMap's name has the station code in it (""Shivamogga - SME"")"
+SME,name,Shivamogga,"OpenStreetMap's name has the station code in it (""Shivamogga - SME""); Shivamogga Town is SMET"
 BDGM,name,Budgam,"OpenStreetMap's name ends in ""station"""
 IDJ,name,Idalhond,OpenStreetMap's name starts with a lower-case L for the I
 BBPM,name,Balabhadrapuram,OpenStreetMap's name has a capital I for the l
@@ -30,3 +30,11 @@ MQA,lat,22.88382,"no position in the timetable's sources; OpenStreetMap's statio
 MQA,lon,72.39956,"no position in the timetable's sources; OpenStreetMap's station Matoda (ref MQA)"
 HYG,lat,22.9049,"no position in the timetable's sources; OpenStreetMap's station Hooghly Ghat (ref HYG)"
 HYG,lon,88.39656,"no position in the timetable's sources; OpenStreetMap's station Hooghly Ghat (ref HYG)"
+MYS,name,Mysuru Junction,"Renamed: Mysore Junction is Mysuru Junction (Wikipedia, Mysore Junction railway station; the 2026 timetable prints Mysuru)"
+SMET,name,Shivamogga Town,Renamed: Shimoga became Shivamogga on 1 November 2014; the 2026 timetable prints Shivamogga Town
+BNC,name,Bengaluru Cantonment,Renamed with the city on 1 November 2014; the 2026 timetable prints Bengaluru Cantt
+GGN,name,Gurugram,"Renamed: Gurgaon became Gurugram in 2016 (Wikipedia, Gurgaon railway station)"
+PCOI,name,Prayagraj Chheoki,"Renamed from Allahabad Chheoki in February 2020 (India Today, 21 February 2020)"
+PRRB,name,Prayagraj Rambagh,"Renamed from Allahabad City in February 2020 (India Today, 21 February 2020)"
+NDPM,name,Narmadapuram,"Renamed from Hoshangabad in January 2023 (West Central Railway circular, reported by PTI)"
+PGTN,name,Palakkad Town,Renamed: the station is Palakkad Town in the 2026 timetable; Palghat is the older spelling

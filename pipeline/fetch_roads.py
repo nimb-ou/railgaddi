@@ -105,11 +105,10 @@ for k, v in list(roads.items()):
         del roads[k]
 todo = [s for s in spots["spots"] if wanted(s) and f"{s[2]},{s[3]}" not in roads][:LIMIT]
 print(f"{sum(1 for s in spots['spots'] if wanted(s))} places want roads; {len(todo)} still to fetch")
-for n, s in enumerate(todo, 1):
-    name, _st, lat, lon = s[:4]
-    near = candidates(lat, lon)
-    ports = sorted(airports, key=lambda a: hav((lat, lon), (a[3], a[4])))[:2]
-    pts = [(lon, lat)] + [(p[2], p[1]) for p in near] + [(a[4], a[3]) for a in ports]
+
+def ask(name, lat, lon, points):
+    """OSRM's distances and times from a place to `points` [(code, lat, lon)], or None."""
+    pts = [(lon, lat)] + [(p[2], p[1]) for p in points]
     url = OSRM + ";".join(f"{x:.5f},{y:.5f}" for x, y in pts) + "?sources=0&annotations=distance,duration"
     for attempt in range(5):
         try:
@@ -121,16 +120,54 @@ for n, s in enumerate(todo, 1):
             time.sleep(5 * (attempt + 1))
     else:
         print(f"  {name}: gave up")
-        continue
+        return None
+    time.sleep(1.05)
     if d.get("code") != "Ok":
         print(f"  {name}: {d.get('code')}")
-        continue
+        return None
     dist, dur = d["distances"][0], d["durations"][0]
-    keys = [p[0] for p in near] + [f"@{a[0]}" for a in ports]
-    roads[f"{lat},{lon}"] = [[k, round(dist[i + 1] / 1000), round(dur[i + 1] / 60)] for i, k in enumerate(keys) if dist[i + 1] is not None]
+    return [[p[0], round(dist[i + 1] / 1000), round(dur[i + 1] / 60)] for i, p in enumerate(points) if dist[i + 1] is not None]
+
+
+def save():
+    OUT.write_text(json.dumps(roads, separators=(",", ":")))
+
+
+for n, s in enumerate(todo, 1):
+    name, _st, lat, lon = s[:4]
+    ports = sorted(airports, key=lambda a: hav((lat, lon), (a[3], a[4])))[:2]
+    got = ask(name, lat, lon, candidates(lat, lon) + [(f"@{a[0]}", a[3], a[4]) for a in ports])
+    if got is not None:
+        roads[f"{lat},{lon}"] = got
     if n % 25 == 0 or n == len(todo):
-        OUT.write_text(json.dumps(roads, separators=(",", ":")))
-        print(f"  {n}/{len(todo)}: {name} {roads[f'{lat},{lon}'][:2]}")
-    time.sleep(1.05)
-OUT.write_text(json.dumps(roads, separators=(",", ":")))
+        save()
+        print(f"  {n}/{len(todo)}: {name}", flush=True)
+
+# The eight nearest stations leave out the way many people really go: from a big city that's a
+# half-day's drive off (Mysuru to Madikeri, Chandigarh to Kasauli). For the places with a travel
+# guide of their own, ask for the road from every city within reach too.
+CITY = 200  # km, straight
+guided = json.loads((ROOT / "data" / "spots-weather.json").read_text())
+cities = []
+for c in meta["cities"]:
+    anchor = next((m for m in c["stations"] if S["lat"][m] is not None), None)
+    if anchor is not None:
+        cities.append((S["code"][anchor], S["lat"][anchor], S["lon"][anchor]))
+more = []
+for s, w in zip(spots["spots"], guided):
+    have = roads.get(f"{s[2]},{s[3]}")
+    if not have or not (s[4] == 0 or (w and w[3])) or all(k[0].startswith("@") for k in have):
+        continue  # not looked up, not somewhere people go, or an island
+    lacks = [c for c in cities if hav((s[2], s[3]), (c[1], c[2])) <= CITY and not any(k[0] == c[0] for k in have)]
+    if lacks:
+        more.append((s, lacks))
+print(f"{len(more)} places to ask about a city's road")
+for n, (s, lacks) in enumerate(more, 1):
+    got = ask(s[0], s[2], s[3], lacks)
+    if got:
+        roads[f"{s[2]},{s[3]}"] += got
+    if n % 25 == 0 or n == len(more):
+        save()
+        print(f"  {n}/{len(more)}: {s[0]} {got}", flush=True)
+save()
 print(f"raw/roads.json: {len(roads)} places")

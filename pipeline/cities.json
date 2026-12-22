@@ -11,7 +11,7 @@
   {"id": "lucknow", "name": "Lucknow", "hi": "लखनऊ", "aka": [], "state": "Uttar Pradesh", "codes": ["LKO", "LJN", "ASH"]},
   {"id": "patna", "name": "Patna", "hi": "पटना", "aka": [], "state": "Bihar", "codes": ["PNBE", "RJPB", "PNC", "DNR", "PPTA"]},
   {"id": "varanasi", "name": "Varanasi", "hi": "वाराणसी", "aka": ["Banaras", "Benares", "Kashi"], "state": "Uttar Pradesh", "codes": ["BSB", "BCY", "MUV", "BSBS"]},
-  {"id": "prayagraj", "name": "Prayagraj", "hi": "प्रयागराज", "aka": ["Allahabad"], "state": "Uttar Pradesh", "codes": ["ALD", "PRYJ", "PCOI"]},
+  {"id": "prayagraj", "name": "Prayagraj", "hi": "प्रयागराज", "aka": ["Allahabad"], "state": "Uttar Pradesh", "codes": ["PRYJ", "PCOI", "PRRB"]},
   {"id": "kanpur", "name": "Kanpur", "hi": "कानपुर", "aka": [], "state": "Uttar Pradesh", "codes": ["CNB", "CPA"]},
   {"id": "agra", "name": "Agra", "hi": "आगरा", "aka": ["Taj Mahal"], "state": "Uttar Pradesh", "codes": ["AGC", "AF", "IDH", "RKM"]},
   {"id": "bhopal", "name": "Bhopal", "hi": "भोपाल", "aka": [], "state": "Madhya Pradesh", "codes": ["BPL", "HBJ", "RKMP"]},
