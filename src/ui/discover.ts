@@ -4,6 +4,7 @@
 import type { Record } from "../core/numbers";
 import type { Photo } from "../core/places";
 import { esc } from "./esc";
+import { ICON } from "./icons";
 import { img } from "./panel";
 import { coverWidth, credit } from "./photos";
 
@@ -34,13 +35,12 @@ export interface DiscoverData {
 /** A ride from a story, as the app resolved it. */
 export interface RideView {
   label: string;
-  href: string | null;
+  href: string;
   note: string; // "6h 40m · 12 trains"
   i: number;
 }
 
 export const CATS = ["History", "Trains", "Track", "Stations", "Numbers", "Quirky"];
-const CLOSE = `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>`;
 const host = (u: string) => u.replace(/^https?:\/\/(en\.)?/, "").split("/")[0];
 
 /** One fact, as a note in a timetable book. */
@@ -75,8 +75,8 @@ export function discoverHtml(d: DiscoverData, v: { fact: number; cat: string; re
   const n = d.facts.indexOf(f) + 1;
   return `<div class="panel-scroll discover">
     <header class="list-head">
-      <div class="masthead"><span class="eyebrow">Discover</span><h1 id="panel-title" tabindex="-1">Stories from the rails</h1></div>
-      <button class="round" type="button" data-act="close" aria-label="Close">${CLOSE}</button>
+      <div class="masthead"><h1 id="panel-title" tabindex="-1">Stories from the rails</h1></div>
+      <button class="round" type="button" data-act="close" aria-label="Close">${ICON.close}</button>
     </header>
 
     <section aria-labelledby="facts-h">
@@ -123,7 +123,7 @@ export function storyHtml(s: Story, rides: RideView[], facts: Fact[], allFacts: 
   return `<div class="panel-scroll story">
     <div class="top-bar">
       <button class="back" type="button" data-act="discover">← All the stories</button>
-      <button class="round" type="button" data-act="close" aria-label="Close">${CLOSE}</button>
+      <button class="round" type="button" data-act="close" aria-label="Close">${ICON.close}</button>
     </div>
     ${cover}
     <header class="story-head">
@@ -136,7 +136,7 @@ export function storyHtml(s: Story, rides: RideView[], facts: Fact[], allFacts: 
       <div class="section-head"><h2 id="ride-h">Ride it</h2></div>
       <div class="rides">${rides
         .map(
-          (r) => `<a class="ride-ticket" href="${esc(r.href ?? "#")}" data-act="ride" data-i="${r.i}">
+          (r) => `<a class="ride-ticket" href="${esc(r.href)}" data-act="ride" data-i="${r.i}">
             <span class="rt-label">${esc(r.label)}</span>
             <span class="rt-note">${esc(r.note)}</span>
             <span class="rt-go">See it on the map →</span>
@@ -148,7 +148,7 @@ export function storyHtml(s: Story, rides: RideView[], facts: Fact[], allFacts: 
       .map((f) => noteHtml(f, allFacts.indexOf(f) + 1, allFacts.length, false))
       .join("")}</section>` : ""}
     <footer class="credits-foot">
-      Written for Railgaddi from ${s.sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(decodeURIComponent(u.split("/wiki/")[1] ?? host(u)).replace(/_/g, " "))}</a>`).join(", ")} (Wikipedia, CC BY-SA 4.0).
+      Written for Railgaddi from ${s.sources.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(decodeURIComponent(u.split("/wiki/")[1] ?? host(u)).replace(/_/g, " "))}</a>`).join(", ")}${s.sources.every((u) => u.includes("wikipedia.org")) ? " (Wikipedia, CC BY-SA 4.0)" : ""}.
       ${s.photo ? `Photo: <a href="${esc(s.photo.page)}" target="_blank" rel="noopener">${esc(credit(s.photo))}</a>.` : ""}
     </footer>
   </div>`;

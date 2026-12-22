@@ -24,6 +24,7 @@ export interface TripSave {
   stops: string[];
   nights: number[];
   date: string; // YYYY-MM-DD, or "" for "whenever"
+  picks?: string[]; // how you chose to do each stretch: "16536", "22691-22429", "road", or "" for our suggestion
 }
 
 export interface Saved {
@@ -58,13 +59,15 @@ export function prune(items: Saved[], now = Date.now()) {
 export const MAX_SAVES = 2000;
 const SLUG = /^[a-z0-9-]{1,80}$/;
 const TRAINS = /^\d{4,5}-\d{4,5}$/;
+const STOP = /^[a-z0-9-]{1,80}(@\d{1,2}\.\d{1,4}_\d{2,3}\.\d{1,4})?$/; // as in an address (app/router.ts)
+const PICK = /^(\d{4,5}(-\d{4,5})?|road)?$/;
 const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 
 /** Is this a well-formed save? (The Worker checks everything it's sent.) */
 export function validSave(s: unknown): s is Saved {
   if (!s || typeof s !== "object") return false;
   const x = s as Saved;
-  if (!text(x.key, 200) || typeof x.at !== "number" || !Number.isFinite(x.at) || x.at < 0) return false;
+  if (!text(x.key, 1200) || typeof x.at !== "number" || !Number.isFinite(x.at) || x.at < 0) return false;
   if (x.deleted !== undefined && typeof x.deleted !== "boolean") return false;
   const d = x.data as unknown as Record<string, unknown>;
   if (!d || typeof d !== "object") return false;
@@ -79,8 +82,9 @@ export function validSave(s: unknown): s is Saved {
   if (x.kind === "trip") {
     const stops = d.stops as unknown;
     const nights = d.nights as unknown;
-    return Array.isArray(stops) && stops.length >= 2 && stops.length <= 12 && stops.every((v) => SLUG.test(String(v))) &&
+    return Array.isArray(stops) && stops.length >= 2 && stops.length <= 12 && stops.every((v) => STOP.test(String(v))) &&
       Array.isArray(nights) && nights.length <= 12 && nights.every((n) => Number.isInteger(n) && n >= 0 && n <= 30) &&
+      (d.picks === undefined || (Array.isArray(d.picks) && d.picks.length <= 11 && d.picks.every((k) => PICK.test(String(k))))) &&
       text(d.title, 300) && (d.date === "" || /^\d{4}-\d{2}-\d{2}$/.test(String(d.date))) && x.key === tripKey({ stops: stops as string[] });
   }
   return false;

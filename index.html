@@ -112,16 +112,21 @@
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
     <div class="info" id="info" role="dialog" aria-labelledby="info-title" hidden>
-      <h2 id="info-title" tabindex="-1">About Railgaddi</h2>
+      <div class="info-head">
+        <h2 id="info-title" tabindex="-1">About Railgaddi</h2>
+        <button class="round" id="info-close" type="button" aria-label="Close"><svg class="ic" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg></button>
+      </div>
       <p class="info-lede">Your station, every line you can ride, and a little fun on the way.</p>
-      <p><b>What it is:</b> a free map of where direct trains can take you. Pick where you start and watch the lines you can ride light up, as far as you're happy to sit in the train. Hill towns without a station, like Munnar or Manali, show the station to take a train to and the road from there. Plan a trip with several stops, and see the weather where you're going.</p>
-      <p><b>What it isn't:</b> a booking site. Railgaddi isn't part of Indian Railways or IRCTC and doesn't sell tickets: book on IRCTC, and check live times on NTES before you travel.</p>
-      <p id="privacy"><b>Privacy:</b></p>
+      <p>A free map of where direct trains can take you. Pick your station and the lines you can ride light up. No station where you're going? You'll see the one to take a train to, and the road from there.</p>
+      <p><b>We don't sell tickets</b>, and we aren't part of Indian Railways or IRCTC. Book on <a href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener">IRCTC</a>, and check live times on <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener">NTES</a> before you travel.</p>
+      <details class="info-src" id="privacy">
+        <summary>Privacy: no tracking, no ads</summary>
       <ul class="info-list">
         <li>No analytics, no advertising, no tracking.</li>
         <li>What you save stays on your device, unless you sign in with Google to keep it on every device: then we store your Google account ID, your first name and picture, and what you saved, never your email. Delete it all any time from Saved.</li>
         <li>"Use where I am" uses your position only on your device. The weather is asked of Open-Meteo for the places you look at (their coordinates, never yours), and so is a place name you search for that isn't in our list. Summaries and photos of places without a station come from Wikipedia, for the ones on screen; photos load from Wikimedia Commons.</li>
       </ul>
+      </details>
       <details class="info-src">
         <summary>Where the data comes from</summary>
         <p><b>Timetable:</b> Indian Railways' <i>Trains at a Glance</i> 2026 for most long-distance trains. Trains it doesn't cover (passenger, MEMU, DEMU and the hill railways' toy trains) keep the timetable published on <a href="https://www.data.gov.in/catalog/indian-railways-train-time-table" target="_blank" rel="noopener">data.gov.in</a> (December 2017, Government Open Data License); each train says which. Other running days, and trains too new for either, come from <a href="https://en.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA 4.0). Times change: check live times on <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener">NTES</a>, Indian Railways' official train enquiry, before you travel, and <a href="https://github.com/nimb-ou/railgaddi/issues/new?template=correction.yml" target="_blank" rel="noopener">tell us</a> what's wrong.</p>

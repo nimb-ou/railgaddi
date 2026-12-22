@@ -4,6 +4,7 @@
 // in the browser, so every one of the site's places has one, and nothing is uploaded anywhere.
 import type { Photo } from "../core/places";
 import { esc } from "./esc";
+import { ICON } from "./icons";
 import { coverWidth, credit, loadedImage, photoUrl } from "./photos";
 
 export interface PosterInfo {
@@ -281,6 +282,7 @@ export async function openPosterSheet(info: PosterInfo, toast: (s: string) => vo
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-label", `Share ${info.title}`);
   sheet.innerHTML = `<div class="ps-card">
+      <button type="button" class="round ps-close" data-ps="close" aria-label="Close">${ICON.close}</button>
       <div class="ps-art"><div class="ps-wait">Printing your poster, one moment…</div></div>
       <div class="ps-text">
         <h2>Share ${esc(info.title)}</h2>
@@ -291,8 +293,7 @@ export async function openPosterSheet(info: PosterInfo, toast: (s: string) => vo
           <button type="button" data-ps="link">Copy link</button>
         </div>
       </div>
-      <button type="button" class="round ps-close" data-ps="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
-    </div>`;
+      </div>`;
   document.body.append(sheet);
   const back = document.activeElement as HTMLElement | null;
   const close = () => {

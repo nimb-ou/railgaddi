@@ -8,52 +8,49 @@ import { onMainLine, type Network, type Place, type Train } from "../core/networ
 import { worthwhile, type ArticleDetail, type GuideView, type Photo, type PlaceDetails } from "../core/places";
 import { ICONIC, rankPlaces, sameTown } from "../core/rank";
 import { titleOf, type Slugs } from "../core/slugs";
-import { nearestAirports, nearestStations, type StationChoice, type Spot, type Spots } from "../core/spots";
-import { planTrip, stopLatLon, stopName, type Plan, type Stop, type TripStop } from "../core/tripplan";
+import { nearestAirports, nearestStations, wholeRoad, type StationChoice, type Spot, type Spots } from "../core/spots";
+import type { Stop } from "../core/tripplan";
 import { ANY, arrivals, bySoonest, connections, departures, legPasses, newerBetween, reachable, type Connection, type Destination, type Filters, type Kind, type Leave, type Leg } from "../core/trips";
-import { forecast, grid, indiaGrid, valueOf, type Forecast, type GridPoint, type WeatherMode } from "../core/weather";
+import { dayLabel, isoDay } from "../core/days";
+import { forecast, type Forecast } from "../core/weather";
 import type { RailMap, SightPin } from "../map/map";
 import { exploreHtml, homeHtml, landingView, lensOf, POPULAR, type ExploreItem, type Lens } from "../ui/home";
-import { esc, journeyHtml, placeHtml, scriptLine, trainHtml, type GetHere, type PlaceTab, type StopsOpen } from "../ui/panel";
+import { journeyHtml, placeHtml, scriptLine, trainHtml, type GetHere, type PlaceTab, type StopsOpen } from "../ui/panel";
 import { openPosterSheet } from "../ui/poster";
+import { esc } from "../ui/esc";
 import { savedHtml, type SavedPlace, type SavedRoute } from "../ui/saved";
 import { spotHtml, type WayView } from "../ui/spot";
-import { tripHtml, type TripStopView } from "../ui/trip";
-import { legendHtml, weatherColor, weatherHtml, weatherLabel, weatherLine, weatherUnit } from "../ui/weather";
+import { tripHtml } from "../ui/trip";
+import { weatherHtml, weatherLine } from "../ui/weather";
 import { whenHtml } from "../ui/when";
 import spotsWeatherUrl from "../../data/spots-weather.json?url";
-import { placeKey, routeKey, tripKey, type PlaceSave, type RouteSave, type TripSave } from "../core/saves";
+import { placeKey, routeKey, type PlaceSave, type RouteSave, type TripSave } from "../core/saves";
 import { Saves } from "./saves";
 import discoverUrl from "../../data/discover.json?url";
 import { records, type Record as TimetableRecord } from "../core/numbers";
 import { discoverHtml, noteHtml, placeFactHtml, recordsHtml, storyHtml, type DiscoverData, type RideView, type Story } from "../ui/discover";
 import { SearchBox } from "../ui/search";
-import { filtersOf, go, href, parse, type Route } from "./router";
+import { filtersOf, go, href, isDay, parse, type Route } from "./router";
+import { whenIdle } from "./idle";
+import { narrow, Sheet } from "./sheet";
+import { hideToast, toast } from "./toast";
+import { TripPlanner } from "./trip";
+import { WeatherLayer } from "./weather-layer";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const PHONE = window.matchMedia("(max-width: 720px)");
-const narrow = () => PHONE.matches; // as the CSS decides it, without reading the layout
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const LAST = "railgaddi.last"; // the station you started from last time (on this device only)
 const journeyKey = (c: Connection) => c.legs.map((l) => l.train.no).join("-");
-const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 type Detail = { detail: ArticleDetail; photos: Map<string, Photo> };
 type Summary = { text: string; photo: string | null; page: string };
 type Open =
   | { kind: "place"; place: Place; showAll: boolean; sight: number; legs: Leg[]; allFrom?: boolean; choosing?: boolean; tab?: PlaceTab; month?: number }
   | { kind: "train"; place: Place; leg: Leg; stops: StopsOpen; journey?: Connection; fromTrip?: boolean }
-  | { kind: "journey"; place: Place; conn: Connection }
+  | { kind: "journey"; place: Place; conn: Connection; fromTrip?: boolean }
   | { kind: "spot"; spot: Spot; month?: number }
-  | { kind: "saved" }
+  | { kind: "saved"; deleting?: boolean }
   | { kind: "discover"; fact: number; cat: string }
   | { kind: "story"; story: Story };
-
-/** A date as YYYY-MM-DD, in India. */
-function isoDay(d = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-}
 
 export class App {
   private mode: "explore" | "trip" = "explore";
@@ -84,17 +81,11 @@ export class App {
   private factAt = -1; // where the facts deck is, so it resumes there
   private codeIndex = new Map<string, number>();
 
-  // weather
-  private weatherOn = false;
-  private weatherMode: WeatherMode = "temp";
-  private gridData: GridPoint[] | null = null;
-  private gridCities: { place: Place; point: GridPoint }[] = [];
+  private weather: WeatherLayer;
+  private sheet: Sheet;
+  private trip: TripPlanner;
   private forecasts = new Map<string, Forecast | "loading" | "error">();
   private summaries = new Map<string, Summary | "loading" | null>();
-
-  // the trip being planned
-  private trip: { stops: TripStop[]; date: string; choice: number[] } = { stops: [], date: "", choice: [] };
-  private plan: Plan | null = null;
 
   constructor(
     private net: Network,
@@ -107,6 +98,26 @@ export class App {
     for (const [p, gv] of guides) if (!this.titlePlace.has(gv.title) || p.isCity) this.titlePlace.set(gv.title, p);
     for (const st of net.stations) this.codeIndex.set(st.code, st.i);
 
+    this.sheet = new Sheet(this.side, () => this.layout());
+    this.weather = new WeatherLayer(net, map, (p) => this.name(p), () => [this.origin, this.destination()], () => this.layout());
+    this.trip = new TripPlanner({
+      net,
+      map,
+      departuresFrom: (p) => this.departuresFrom(p),
+      arrivalsTo: (p) => this.arrivalsTo(p),
+      name: (p) => this.name(p),
+      slugOf: (p) => slugs.of(p),
+      photoOf: (p) => guides.get(p)?.icon ?? null,
+      stopOf: (s) => this.stopOf(s),
+      starts: () => this.likelyStarts(),
+      saved: (key) => this.saves.has(key),
+      dayWeather: (at, iso) => this.dayWeather(at, iso),
+      showing: () => this.mode === "trip",
+      redraw: () => this.renderPanel(false),
+      changed: () => this.sync("replace"),
+    });
+    const onRoute = (from: Place, to: Place | Spot) => this.goBetween(from, to);
+
     const g = () => guides;
     const onTrain = (t: Train) => this.openTrainByNumber(t);
     this.fromBox = new SearchBox($("from-input"), $("from-list"), net, g, (p) => this.chooseFrom(p), {
@@ -116,6 +127,7 @@ export class App {
       spots: () => this.spots,
       onSpot: (s) => this.startNear(s),
       online: true,
+      onRoute,
     });
     this.toBox = new SearchBox($("to-input"), $("to-list"), net, g, (p) => this.chooseTo(p), {
       context: (p) => this.toNote(p),
@@ -124,6 +136,7 @@ export class App {
       spots: () => this.spots,
       onSpot: (s) => this.openSpot(s, { push: true }),
       online: true,
+      onRoute,
       empty: "No station, town or famous place by that name. Try another spelling?",
     });
     // typed before the timetable arrived: answer it now (not the names the page arrived with)
@@ -132,7 +145,7 @@ export class App {
       if (input.value.trim() && input.value !== input.defaultValue) input.dispatchEvent(new Event("input"));
       input.addEventListener("focus", () => {
         input.select();
-        if (narrow()) this.expandSheet(true);
+        if (narrow()) this.sheet.expand(true);
       });
       // typed something and left without picking: put back what's picked; emptied it: clear that end
       input.addEventListener("change", () => {
@@ -153,16 +166,11 @@ export class App {
     this.greet();
     $("zoom-in").addEventListener("click", () => map.zoomBy(1.6));
     $("zoom-out").addEventListener("click", () => map.zoomBy(1 / 1.6));
-    $("weather-btn").addEventListener("click", () => this.toggleWeather());
-    $("wx-mode").addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>("button[data-v]");
-      if (b) this.setWeatherMode(b.dataset.v as WeatherMode);
-    });
 
     map.hooks = {
       // looking at the ways into a place: a click picks where you'd start from
       onPick: (p) => {
-        if (this.mode === "trip") return this.addStop({ kind: "place", place: p });
+        if (this.mode === "trip") return this.trip.add({ kind: "place", place: p });
         if (this.target() && p !== this.target()) this.setOrigin(p, { push: true });
         else this.openPlace(p, { push: true });
       },
@@ -173,13 +181,12 @@ export class App {
 
     this.panel.addEventListener("click", (e) => this.onPanelClick(e));
     this.panel.addEventListener("change", (e) => this.onPanelChange(e));
-    $("saved-btn").addEventListener("click", () => (this.open?.kind === "saved" ? this.closePanel({ push: false }) : this.openSaved()));
+    $("saved-btn").addEventListener("click", () => (this.open?.kind === "saved" ? this.closePanel({ push: true }) : this.openSaved({ push: true })));
     $("discover-btn").addEventListener("click", () =>
       this.open?.kind === "discover" || this.open?.kind === "story" ? this.closePanel({ push: true }) : this.openDiscover(null, { push: true }),
     );
     // Discover is small (~35 kB); fetch it once things are quiet, for the facts on places
-    const idle = (window as Window & { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
-    idle(() => this.loadDiscover().then(() => {
+    whenIdle(() => this.loadDiscover().then(() => {
       if (!this.open || this.open.kind === "place") this.renderPanel(false);
     }));
     this.saves.on(() => this.savesChanged());
@@ -220,7 +227,6 @@ export class App {
     });
     window.addEventListener("popstate", () => this.applyRoute(parse(), false));
     window.addEventListener("resize", () => this.settle());
-    this.setupGrip();
   }
 
   // ---------------------------------------------------------------- the timetable arriving
@@ -235,7 +241,7 @@ export class App {
     if (this.net.ready) return fn();
     this.waiting = fn; // the last thing asked for
     document.body.classList.add("waiting");
-    this.toast("The train's pulling in… loading the timetable", 120000);
+    toast("The train's pulling in… loading the timetable", 120000);
   }
 
   timetableReady() {
@@ -246,10 +252,16 @@ export class App {
     const fn = this.waiting;
     this.waiting = null;
     if (fn) {
-      $("toast").hidden = true;
+      hideToast();
       fn();
     } else if (this.open?.kind === "spot") this.roadsReady(); // its stations: main-line ones, now they're known
     else if (!this.open || this.open.kind === "place") this.refresh(false);
+  }
+
+  /** The timetable didn't come: say so, with a way to ask again. */
+  timetableFailed(again: () => void) {
+    document.body.classList.remove("waiting");
+    toast("We couldn't load the timetable. Check your connection?", 120000, { label: "Try again", run: again });
   }
 
   /** The real roads to places without a station arrived: show them where they're on screen. */
@@ -259,7 +271,7 @@ export class App {
       this.map.setSpot(s, this.spotWays(s, false).map((w) => ({ place: this.net.places.get(w.placeId)!, label: `${w.station} · ${fmtMins(w.roadMins)}` })));
       this.renderPanel(false);
     } else if (this.mode === "trip") {
-      this.replan();
+      this.trip.replan();
       this.renderPanel(false);
     }
   }
@@ -271,7 +283,7 @@ export class App {
 
   /** Put the app in the state an address describes (first load, back/forward). */
   applyRoute(r: Route, first: boolean) {
-    if (!this.net.ready && (r.origin || (r.place && !this.spotOnly(r)) || r.trip || r.discover !== undefined)) {
+    if (!this.net.ready && (r.origin || (r.place && !this.spotOnly(r)) || r.trip || r.saved || r.discover !== undefined)) {
       return this.whenReady(() => this.applyRoute(r, first));
     }
     this.routed = true;
@@ -287,22 +299,22 @@ export class App {
       this.openDiscover(r.discover || null, { push: false });
       return;
     }
+    if (r.saved) {
+      this.setMode("explore", false);
+      this.openSaved({ push: false });
+      return;
+    }
     if (r.trip) {
-      const missing: string[] = [];
-      const stops = r.trip.stops.flatMap((slug, i): TripStop[] => {
-        const stop = this.stopOf(slug);
-        if (!stop) missing.push(slug);
-        return stop ? [{ stop, nights: r.trip!.nights[i] ?? 0 }] : [];
-      });
-      this.trip = { stops, date: r.trip.date || this.trip.date || this.defaultDate(), choice: [] };
+      const missing = this.trip.load(r.trip);
+      this.open = null; // back from one of its trains
+      this.map.selectTrain(null);
       this.setMode("trip", false);
-      if (missing.length) this.toast(`We couldn't find ${missing.map((m) => `“${m.replace(/-/g, " ")}”`).join(", ")}, so ${missing.length > 1 ? "they're" : "it's"} left out of the trip.`, 5000);
+      if (missing.length) toast(`We couldn't find ${missing.map((m) => `“${m.replace(/-/g, " ")}”`).join(", ")}, so ${missing.length > 1 ? "they're" : "it's"} left out of the trip.`, 5000);
       return;
     }
     if (this.mode !== "explore") this.setMode("explore", false, false);
     this.filters = filtersOf(r);
     this.list.mood = r.mood ?? null;
-    this.list.moodsOpen ||= !!r.mood;
     this.list.good = !!r.good;
     const origin = (r.origin && this.slugs.find(r.origin)) || null;
     const place = (r.place && this.slugs.find(r.place)) || null;
@@ -329,6 +341,10 @@ export class App {
         } else {
           const leg = r.train && this.dests.get(place)?.legs.find((l) => l.train.no === r.train);
           if (leg) this.openTrain(leg, { push: false });
+          else if (r.train || r.journey) {
+            toast(`We don't have ${r.train ? `train ${r.train}` : "that journey"} on this route any more. Here's what runs now.`, 5000);
+            this.sync("replace");
+          }
         }
       }
     } else if (this.open) {
@@ -339,7 +355,6 @@ export class App {
     if (missing) {
       // an old or mistyped link: say so, and show the address of what we could open
       const name = missing.replace(/-/g, " ");
-      this.toast(`We couldn't find “${name}”. Try the search?`, 5000);
       this.notice(`We couldn't find “${name}”.`, "It may have been renamed. Search for it below, or pick a station to start.");
       this.sync("replace");
     }
@@ -351,7 +366,7 @@ export class App {
   settle() {
     this.map.resize(); // the window changed: know the new size before framing anything
     this.layout();
-    if (!this.origin && !this.open && !this.trip.stops.length) this.map.fitIndia(0);
+    if (!this.origin && !this.open && this.mode !== "trip") this.map.fitIndia(0);
   }
 
   // ---------------------------------------------------------------- explore or plan
@@ -370,13 +385,11 @@ export class App {
         this.map.selectTrain(null);
         this.map.showSights([]);
         this.map.setSpot(null);
-        // start from what you were looking at
-        if (!this.trip.stops.length && this.origin) this.trip.stops.push({ stop: { kind: "place", place: this.origin }, nights: 0 });
-        if (!this.trip.date) this.trip.date = this.defaultDate();
+        this.trip.begin(this.origin);
       }
-      this.replan();
+      this.trip.replan();
       if (render) this.renderPanel(true);
-      this.fitTrip();
+      this.trip.fit();
     } else {
       this.map.setTrip(null);
       if (render && was === "trip") {
@@ -453,17 +466,22 @@ export class App {
     if (!this.net.ready) return this.whenReady(() => this.chooseTo(p));
     if (this.mode === "trip") this.setMode("explore", false, false);
     if (p === this.origin) {
-      this.toast(`That's where you're starting from. Pick somewhere to go!`);
+      toast(`That's where you're starting from. Pick somewhere to go!`);
       return this.syncChrome(true);
     }
     this.openPlace(p, { push: true });
   }
 
+  /** "Bangalore to Goa", typed whole into one field. */
+  private goBetween(from: Place, to: Place | Spot) {
+    this.goRoute({ origin: this.slugs.of(from), place: "anchor" in to ? this.slugs.of(to) : to.id });
+  }
+
   /** "From Munnar": the best station near it. */
   private startNear(s: Spot) {
     const best = this.nearestFor(s);
-    if (!best) return this.toast(`No station with trains near ${s.name}, sadly.`);
-    this.toast(`${s.name} has no station, so we're starting you from ${this.name(best.place)}, about ${best.road.km} km away`, 4500);
+    if (!best) return toast(`No station with trains near ${s.name}, sadly.`);
+    toast(`${s.name} has no station, so we're starting you from ${this.name(best.place)}, about ${best.road.km} km away`, 4500);
     this.chooseFrom(best.place);
   }
 
@@ -480,8 +498,8 @@ export class App {
       // from a place without a station: from the station you'd take the road to, back to where you were
       const s = this.open.spot;
       const best = this.nearestFor(s);
-      if (!best) return this.toast(`No station with trains near ${s.name}, sadly.`);
-      this.toast(`${s.name} has no station, so we're starting you from ${this.name(best.place)}, about ${best.road.km} km away`, 4500);
+      if (!best) return toast(`No station with trains near ${s.name}, sadly.`);
+      toast(`${s.name} has no station, so we're starting you from ${this.name(best.place)}, about ${best.road.km} km away`, 4500);
       this.closePanel({ push: false, refit: false });
       this.setOrigin(best.place, { push: !o || o === best.place, keep: false });
       if (o && o !== best.place) this.openPlace(o, { push: true });
@@ -569,6 +587,11 @@ export class App {
   private suggestFrom(): Place[] {
     const dest = this.destination();
     if (dest) return this.fromPlaces(dest).slice(0, 6).map((d) => d.place);
+    return this.likelyStarts();
+  }
+
+  /** Where you'd set off from: where you did last time, then the biggest cities. */
+  private likelyStarts(): Place[] {
     const last = this.lastOrigin();
     return [...(last ? [last] : []), ...POPULAR.map((id) => this.net.places.get(id)!).filter((p) => p && p !== last)].slice(0, 6);
   }
@@ -626,7 +649,7 @@ export class App {
     const pool = [...this.reach.keys()]
       .map((p) => ({ p, gv: this.guides.get(p) }))
       .filter(({ p, gv }) => worthwhile(gv) && gv.icon && gv.title !== home && p !== this.destination() && !sameTown(this.origin, p, this.net) && this.fits(p));
-    if (!pool.length) return this.toast("Nothing to surprise you with this close. Try a longer ride!");
+    if (!pool.length) return toast("Nothing to surprise you with this close. Try a longer ride!");
     const weight = (x: (typeof pool)[number]) => Math.sqrt(1 + x.gv!.entry.appeal);
     let r = Math.random() * pool.reduce((a, x) => a + weight(x), 0);
     const pick = pool.find((x) => (r -= weight(x)) <= 0) ?? pool[0];
@@ -636,7 +659,7 @@ export class App {
   /** Start from the station nearest you (the position never leaves this device). */
   private nearMe() {
     if (!navigator.geolocation) {
-      this.toast("This browser won't share where you are. Type your station instead?");
+      toast("This browser won't share where you are. Type your station instead?");
       return;
     }
     const btn = $("near-btn");
@@ -655,16 +678,16 @@ export class App {
         const close = near.filter((x) => x.d < 25).sort((a, b) => b.p.halts - a.p.halts);
         const pick = close[0] ?? near.sort((a, b) => a.d - b.d)[0];
         if (!pick || pick.d > 150) {
-          this.toast("No station within 150 km of you in our timetable. Type one in?");
+          toast("No station within 150 km of you in our timetable. Type one in?");
           return;
         }
-        this.toast(`Found you! Starting from ${this.name(pick.p)}, ${Math.round(pick.d)} km away`);
+        toast(`Found you! Starting from ${this.name(pick.p)}, ${Math.round(pick.d)} km away`);
         this.map.setYou({ lat, lon });
         this.chooseFrom(pick.p);
       },
       () => {
         btn.classList.remove("busy");
-        this.toast("Couldn't find you just now. Type your station instead?");
+        toast("Couldn't find you just now. Type your station instead?");
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     );
@@ -708,10 +731,10 @@ export class App {
     const reach = [...byPlace].map(([place, legs]) => ({ place, mins: Math.min(...legs.map((l) => l.dur)) }));
     this.map.setOrigin(hub, trains, reach, animate, !this.origin && !!target);
     const ranked = rankPlaces(this.guides, hub ? byPlace : null, hub, this.net);
-    this.map.setCandidates(this.origin ? ranked.filter((c) => this.fits(c.place)) : ranked);
+    this.map.setCandidates(this.origin ? [...ranked.filter((c) => this.fits(c.place)), ...this.hillPhotos()] : ranked);
     this.syncChrome();
     if (render && this.mode === "explore" && (!this.open || this.open.kind === "place")) this.renderPanel(false);
-    if (this.weatherOn) this.paintWeather();
+    this.weather.paint();
   }
   private reachTrains = 0;
 
@@ -730,7 +753,7 @@ export class App {
   networkDetailed() {
     this.map.refreshNetwork();
     this.refresh(false);
-    if (this.mode === "trip") this.drawTrip();
+    if (this.mode === "trip") this.trip.draw();
   }
 
   // ---------------------------------------------------------------- the panel
@@ -753,7 +776,7 @@ export class App {
     if (!this.origin) this.refresh(before !== p, false);
     this.renderPanel(true);
     this.syncChrome();
-    if (narrow()) this.expandSheet(false); // half the screen for the place, half for the map
+    if (narrow()) this.sheet.expand(false); // half the screen for the place, half for the map
     if (this.origin) this.map.focusOn(p);
     else requestAnimationFrame(() => this.map.fitCore());
     if (o.push) this.sync("push");
@@ -775,11 +798,13 @@ export class App {
   }
 
   /** One journey with a change: both trains, the change between them, drawn on the map. */
-  private openJourney(conn: Connection, o: { push: boolean }) {
-    if (!this.open || !("place" in this.open)) return;
-    if (this.open.kind === "place") this.placeScroll = this.panel.querySelector(".panel-scroll")?.scrollTop ?? 0;
+  private openJourney(conn: Connection, o: { push: boolean }, fromTrip = false) {
+    if (!fromTrip && (!this.open || !("place" in this.open))) return;
+    if (this.open?.kind === "place") this.placeScroll = this.panel.querySelector(".panel-scroll")?.scrollTop ?? 0;
     this.trainPushed = o.push;
-    this.open = { kind: "journey", place: this.open.place, conn };
+    const last = conn.legs[1];
+    const place = fromTrip ? this.net.placeOf[last.train.st[last.to]] : (this.open as { place: Place }).place;
+    this.open = { kind: "journey", place, conn, fromTrip };
     this.map.selectJourney(conn.legs);
     this.map.showSights([]);
     this.renderPanel(true);
@@ -790,23 +815,23 @@ export class App {
 
   private back(o = { push: true }) {
     if (this.open?.kind !== "train" && this.open?.kind !== "journey") return;
-    if (this.open.kind === "train" && this.open.fromTrip) {
-      this.open = null;
-      this.map.selectTrain(null);
-      this.setMode("trip", false);
-      return;
-    }
     if (o.push && this.trainPushed) {
       history.back(); // we came from the place: step back rather than stacking another entry
       return;
     }
     if (this.open.kind === "train" && this.open.journey) {
-      this.open = { kind: "journey", place: this.open.place, conn: this.open.journey };
+      this.open = { kind: "journey", place: this.open.place, conn: this.open.journey, fromTrip: this.open.fromTrip };
       this.map.selectJourney(this.open.conn.legs);
       this.renderPanel(true);
       this.map.focusLeg(this.open.conn.legs);
       if (o.push) this.sync("push");
       this.describe();
+      return;
+    }
+    if (this.open.fromTrip) {
+      this.open = null;
+      this.map.selectTrain(null);
+      this.setMode("trip", false);
       return;
     }
     this.showPlace(this.open.place);
@@ -838,13 +863,19 @@ export class App {
   private stopOf(slug: string): Stop | null {
     const p = this.slugs.find(slug);
     if (p) return { kind: "place", place: p };
-    const s = this.spots.find(slug);
+    const [name, at] = slug.split("@");
+    const s = this.spotOf(name, at?.replace("_", ","));
     return s ? { kind: "spot", spot: s } : null;
   }
 
+  /** A place found online gets an address of its own for this visit. */
+  private keep(s: Spot) {
+    return s.fromSearch && !s.id ? this.spots.adopt(s, (x) => !!this.slugs.find(x)) : s;
+  }
+
   openSpot(spot: Spot, o: { push: boolean }) {
-    if (this.mode === "trip") return this.addStop({ kind: "spot", spot });
-    const s = spot.fromSearch && !spot.id ? this.spots.adopt(spot, (x) => !!this.slugs.find(x)) : spot;
+    if (this.mode === "trip") return this.trip.add({ kind: "spot", spot: this.keep(spot) });
+    const s = this.keep(spot);
     if (!this.open) this.returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     this.open = { kind: "spot", spot: s };
     this.map.select(null);
@@ -855,17 +886,16 @@ export class App {
     const ways = this.spotWays(s, false);
     this.spotQuick = s;
     this.map.setSpot(s, ways.map((w) => ({ place: this.net.places.get(w.placeId)!, label: `${w.station} · ${fmtMins(w.roadMins)}` })));
-    if (narrow()) this.expandSheet(false);
+    if (narrow()) this.sheet.expand(false);
     this.map.focusPoints([s], ways.map((w) => this.net.places.get(w.placeId)!).filter(Boolean), 16);
     this.loadSummary(s);
     this.renderPanel(true);
     if (this.origin) {
-      const idle = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 50));
-      idle(() => {
+      whenIdle(() => {
         if (this.spotQuick !== s) return;
         this.spotQuick = null;
         if (this.open?.kind === "spot" && this.open.spot === s) this.renderPanel(false);
-      }, { timeout: 400 });
+      }, 400);
     } else this.spotQuick = null;
     this.syncChrome();
     if (o.push) this.sync("push");
@@ -923,7 +953,6 @@ export class App {
     return ways.filter((w) => w.total! <= ways[0].total! * 1.4 + 120).slice(0, 3); // not the long way round
   }
 
-  /** A short description and a photo, from Wikipedia (only the place's name is sent). */
   private spotsWeather: ([string, number | null, number[], number?] | null)[] | null = null;
   private spotsWeatherLoad: Promise<void> | null = null;
 
@@ -931,12 +960,18 @@ export class App {
   private spotWhen(s: Spot, month?: number) {
     if (!this.spotsWeather) {
       this.spotsWeatherLoad ??= fetch(spotsWeatherUrl)
-        .then((r) => r.json())
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
         .then((d) => {
           this.spotsWeather = d;
           if (this.open?.kind === "spot" || (!this.open && this.origin && this.list.mood === "hills")) this.renderPanel(false);
         })
-        .catch(() => {});
+        .catch(() => {
+          this.spotsWeatherLoad = null; // asked for again the next time it's needed
+          if (!this.open && this.list.mood === "hills") toast("Couldn't load the hill towns without a station. Check your connection?", 6000, { label: "Try again", run: () => this.renderPanel(false) });
+        });
       return "";
     }
     const w = this.spotsWeather[this.spots.list.indexOf(s)];
@@ -945,6 +980,7 @@ export class App {
     return whenHtml(w[0], w[2], "est", month ?? now, now, s.name, w[1] ?? undefined);
   }
 
+  /** A short description and a photo, from Wikipedia (only the place's name is sent). */
   private loadSummary(s: Spot) {
     if (this.summaries.has(s.id)) return;
     this.summaries.set(s.id, "loading");
@@ -953,7 +989,7 @@ export class App {
       if (this.open?.kind === "spot" && this.open.spot === s) this.renderPanel(false);
       else if (!this.open && this.origin && this.list.mood === "hills" && v?.photo) this.redrawSoon(); // its photo, in the list
     };
-    const q = `${s.name} ${s.state}`.trim();
+    const q = `${s.name} ${s.state.replace("Keralam", "Kerala")}`.trim(); // its articles still say Kerala
     fetch(`https://en.wikipedia.org/w/rest.php/v1/search/page?${new URLSearchParams({ q, limit: "3" })}`)
       .then((r) => (r.ok ? r.json() : null))
       .then(async (d: { pages?: { key: string; title: string }[] } | null) => {
@@ -975,7 +1011,8 @@ export class App {
   // ---------------------------------------------------------------- saved, discover
 
   /** Saved: the bucket list, routes and trips, and the account that keeps them. */
-  private openSaved() {
+  private openSaved(o: { push: boolean }) {
+    if (!this.net.ready) return this.whenReady(() => this.openSaved(o));
     if (this.mode === "trip") this.setMode("explore", false, false);
     if (!this.open) this.returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     this.open = { kind: "saved" };
@@ -985,6 +1022,8 @@ export class App {
     this.map.setSpot(null);
     this.renderPanel(true);
     this.syncChrome();
+    if (o.push) this.sync("push");
+    this.describe();
   }
 
   private savedView() {
@@ -1019,9 +1058,10 @@ export class App {
     const trips: SavedRoute[] = this.saves.live("trip").map((s) => {
       const d = s.data as TripSave;
       const nights = d.nights.reduce((a, b) => a + b, 0);
-      return { key: s.key, from: d.title, to: "", note: `${plural(d.stops.length, "stop")}${nights ? ` · ${plural(nights, "night")}` : ""}${d.date ? ` · from ${this.dayLabel(d.date)}` : ""}`, href: href({ trip: { stops: d.stops, nights: d.nights, date: d.date } }) };
+      return { key: s.key, from: d.title, to: "", note: `${plural(d.stops.length, "stop")}${nights ? ` · ${plural(nights, "night")}` : ""}${d.date ? ` · from ${dayLabel(d.date)}` : ""}`, href: href({ trip: { stops: d.stops, nights: d.nights, date: d.date, picks: d.picks } }) };
     });
-    return { places, routes: [...trips, ...routes], account: this.saves.account, canSignIn: !!this.saves.clientId };
+    const ideas = places.length || routes.length || trips.length ? [] : this.homeView().ideas;
+    return { places, routes: [...trips, ...routes], account: this.saves.account, canSignIn: !!this.saves.clientId, deleting: this.open?.kind === "saved" && !!this.open.deleting, ideas };
   }
 
   /** The save for the route from where you start to `place` (and the journey, if it's one). */
@@ -1051,7 +1091,10 @@ export class App {
 
   private loadDiscover() {
     this.discoverLoad ??= fetch(discoverUrl)
-      .then((r) => (r.ok ? (r.json() as Promise<DiscoverData>) : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<DiscoverData>;
+      })
       .then((d) => (this.discoverData = d))
       .catch(() => {
         this.discoverLoad = null; // try again next time
@@ -1064,11 +1107,11 @@ export class App {
   private async openDiscover(slug: string | null, o: { push: boolean }) {
     if (!this.net.ready) return this.whenReady(() => this.openDiscover(slug, o));
     const d = await this.loadDiscover();
-    if (!d) return this.toast("Couldn't load the stories. Check your connection?");
+    if (!d) return toast("Couldn't load the stories. Check your connection?", 6000, { label: "Try again", run: () => this.openDiscover(slug, o) });
     if (this.mode === "trip") this.setMode("explore", false, false);
     if (!this.open) this.returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const story = slug ? d.stories.find((s) => s.slug === slug) : undefined;
-    if (slug && !story) this.toast("That story isn't here any more.");
+    if (slug && !story) toast("That story isn't here any more.");
     if (this.factAt < 0) this.factAt = Math.floor(Math.random() * d.facts.length);
     const cat = this.open?.kind === "discover" ? this.open.cat : "All";
     this.open = story ? { kind: "story", story } : { kind: "discover", fact: this.factAt, cat };
@@ -1185,10 +1228,12 @@ export class App {
     return day ? weatherLine(day) : "";
   }
 
-  private detailFor(gv: GuideView | null, place: Place): Detail | "loading" | null {
+  private detailFailed = new Set<string>(); // guides that didn't arrive, until asked for again
+  private detailFor(gv: GuideView | null, place: Place): Detail | "loading" | "error" | null {
     if (!gv) return null;
     const hit = this.detailCache.get(gv.title);
     if (hit) return hit;
+    if (this.detailFailed.has(gv.title)) return "error";
     this.details
       .get(gv.title)
       .then((d) => {
@@ -1197,7 +1242,8 @@ export class App {
         if (this.open?.kind === "place" && this.open.place === place) this.renderPanel(false);
       })
       .catch(() => {
-        if (this.open?.kind === "place" && this.open.place === place) this.toast("Couldn't open this place's guide. Check your connection?");
+        this.detailFailed.add(gv.title);
+        if (this.open?.kind === "place" && this.open.place === place) this.renderPanel(false);
       });
     return "loading";
   }
@@ -1218,213 +1264,21 @@ export class App {
     return weatherHtml("loading", where);
   }
 
-  private toggleWeather() {
-    this.weatherOn = !this.weatherOn;
-    $("weather-btn").setAttribute("aria-pressed", String(this.weatherOn));
-    $("wx-card").hidden = !this.weatherOn;
-    if (!this.weatherOn) {
-      this.map.setWeather(null, weatherColor("temp"));
-      this.layout();
-      return;
+  /** The forecast for one day at a stop of a trip, as a line; asked for (16 days of it) the first time. */
+  private dayWeather(at: { lat: number; lon: number }, iso: string) {
+    const key = `${at.lat.toFixed(2)},${at.lon.toFixed(2)}:16`;
+    const f = this.forecasts.get(key);
+    if (!f) {
+      this.forecasts.set(key, "loading");
+      forecast(at.lat, at.lon, 16)
+        .then((x) => this.forecasts.set(key, x))
+        .catch(() => this.forecasts.set(key, "error"))
+        .finally(() => this.mode === "trip" && this.renderPanel(false));
+      return "";
     }
-    this.setWeatherMode(this.weatherMode);
-    this.layout();
-    if (this.gridData) return this.paintWeather();
-    $("wx-note").textContent = "Asking the clouds…";
-    // the button answers first; finding the points on land takes a moment on a phone
-    requestAnimationFrame(() => setTimeout(() => this.loadWeather()));
-  }
-
-  private wxLoading = false;
-  private loadWeather() {
-    if (!this.weatherOn || this.gridData || this.wxLoading) return;
-    this.wxLoading = true;
-    const points = indiaGrid(1.6).filter(([lat, lon]) => this.map.onLand(lat, lon));
-    const cities = [...this.net.places.values()].filter((p) => p.isCity && p.lat !== null && p.lon !== null);
-    grid([...points, ...cities.map((c) => [c.lat!, c.lon!] as [number, number])])
-      .then((all) => {
-        this.gridData = all.slice(0, points.length);
-        this.gridCities = cities.map((place, i) => ({ place, point: all[points.length + i] }));
-        const t = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(new Date());
-        $("wx-note").innerHTML = `${esc(weatherLabel(this.weatherMode))} · updated ${t} · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>`;
-        this.paintWeather();
-      })
-      .catch(() => {
-        $("wx-note").textContent = "The clouds aren't answering just now. Try again in a moment.";
-        this.weatherOn = false;
-        $("weather-btn").setAttribute("aria-pressed", "false");
-      })
-      .finally(() => (this.wxLoading = false));
-  }
-
-  private setWeatherMode(m: WeatherMode) {
-    this.weatherMode = m;
-    for (const b of $("wx-mode").querySelectorAll<HTMLElement>("button")) b.setAttribute("aria-pressed", String(b.dataset.v === m));
-    $("wx-scale").innerHTML = legendHtml(m);
-    const note = $("wx-note");
-    if (this.gridData && note.firstChild) note.firstChild.textContent = `${weatherLabel(m)} · `;
-    this.paintWeather();
-  }
-
-  private paintWeather() {
-    if (!this.weatherOn || !this.gridData) return;
-    const m = this.weatherMode;
-    const unit = weatherUnit(m);
-    const picked = new Set([this.origin, this.destination()].filter(Boolean));
-    const labels = this.gridCities
-      .filter((c) => m === "temp" || valueOf(c.point, m) >= 5)
-      .map((c) => ({ lat: c.place.lat!, lon: c.place.lon!, text: m === "temp" ? `${this.name(c.place)} ${Math.round(c.point.temp)}°` : `${this.name(c.place)} ${Math.round(valueOf(c.point, m))}${unit}`, strong: picked.has(c.place) }))
-      .sort((a, b) => Number(b.strong) - Number(a.strong));
-    const points = this.gridData.map((p) => ({ lat: p.lat, lon: p.lon, v: valueOf(p, m) }));
-    requestAnimationFrame(() => setTimeout(() => this.weatherOn && this.map.setWeather(points, weatherColor(m), labels))); // after the button has answered
-  }
-
-  // ---------------------------------------------------------------- the trip planner
-
-  private defaultDate() {
-    const d = new Date(Date.now() + 7 * 86400_000);
-    return isoDay(d);
-  }
-
-  /** "Sat 11 Oct" for a YYYY-MM-DD. */
-  private dayLabel(iso: string) {
-    const d = new Date(`${iso}T12:00:00+05:30`);
-    return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
-  }
-
-  /** The date `mins` into the trip, as a label. */
-  private tripDay(mins: number) {
-    const d = new Date(`${this.trip.date}T12:00:00+05:30`);
-    d.setUTCDate(d.getUTCDate() + Math.floor(mins / 1440));
-    return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
-  }
-
-  private tripIso(mins: number) {
-    const d = new Date(`${this.trip.date}T12:00:00+05:30`);
-    d.setUTCDate(d.getUTCDate() + Math.floor(mins / 1440));
-    return d.toISOString().slice(0, 10);
-  }
-
-  private replan() {
-    const stops = this.trip.stops;
-    if (stops.length < 2) {
-      this.plan = null;
-    } else {
-      const day = new Date(`${this.trip.date}T12:00:00+05:30`).getUTCDay(); // 0 = Sunday
-      this.plan = planTrip(
-        { net: this.net, departuresFrom: (p) => this.departuresFrom(p), arrivalsTo: (p) => this.arrivalsTo(p) },
-        stops,
-        (day + 6) % 7, // Monday = 0, as the timetable counts
-        6 * 60,
-        this.trip.choice,
-      );
-    }
-    this.drawTrip();
-  }
-
-  private drawTrip() {
-    if (this.mode !== "trip") return;
-    const stops = this.trip.stops.map((s) => ({ ...stopLatLon(s.stop)!, label: stopName(s.stop, (p) => this.name(p)) })).filter((s) => s.lat !== undefined);
-    const legs: Leg[] = [];
-    const roads: { lat: number; lon: number; place: Place }[] = [];
-    const links: { a: { lat: number; lon: number }; b: { lat: number; lon: number } }[] = [];
-    for (const l of this.plan?.legs ?? []) {
-      const a = stopLatLon(l.from), b = stopLatLon(l.to);
-      if (!l.ride && a && b) links.push({ a, b }); // by road
-      if (l.ride?.kind === "direct") legs.push(l.ride.leg);
-      else if (l.ride?.kind === "change") legs.push(...l.ride.conn.legs);
-      if (l.roadBefore && l.from.kind === "spot") roads.push({ lat: l.from.spot.lat, lon: l.from.spot.lon, place: l.roadBefore.place });
-      if (l.roadAfter && l.to.kind === "spot") roads.push({ lat: l.to.spot.lat, lon: l.to.spot.lon, place: l.roadAfter.place });
-    }
-    this.map.setTrip(stops.length ? { stops, legs, roads, links } : null);
-  }
-
-  private fitTrip() {
-    const pts = this.trip.stops.map((s) => stopLatLon(s.stop)).filter((x): x is { lat: number; lon: number } => !!x);
-    if (pts.length) requestAnimationFrame(() => this.map.focusPoints(pts, [], pts.length === 1 ? 7 : 9));
-    else this.map.fitIndia();
-  }
-
-  private addStop(stop: Stop) {
-    const last = this.trip.stops[this.trip.stops.length - 1];
-    const same = (a: Stop, b: Stop) => (a.kind === "place" && b.kind === "place" && a.place === b.place) || (a.kind === "spot" && b.kind === "spot" && a.spot === b.spot);
-    if (last && same(last.stop, stop)) return this.toast("That's already your last stop!");
-    if (this.trip.stops.length >= 12) return this.toast("Twelve stops is the most a trip can take. That's a proper grand tour!");
-    // a stop you stay at: two nights unless you say otherwise (the first stop is where you set off)
-    if (this.trip.stops.length) this.trip.stops[this.trip.stops.length - 1].nights ||= this.trip.stops.length > 1 ? 2 : 0;
-    this.trip.stops.push({ stop, nights: this.trip.stops.length ? 2 : 0 });
-    this.tripChanged(true);
-  }
-
-  private tripChanged(fit = false) {
-    this.trip.choice = this.trip.choice.slice(0, Math.max(0, this.trip.stops.length - 1));
-    this.replan();
-    this.renderPanel(false);
-    if (fit) this.fitTrip();
-    this.sync("replace");
-  }
-
-  private tripView() {
-    const plan = this.plan;
-    const today = isoDay();
-    const within = (iso: string) => {
-      const days = (new Date(`${iso}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) / 86400_000;
-      return days >= 0 && days < 16;
-    };
-    const stops: TripStopView[] = this.trip.stops.map((s, i) => {
-      const name = stopName(s.stop, (p) => this.name(p));
-      const note = s.stop.kind === "spot" ? `No station` : s.stop.place.state || "";
-      const arrive = plan && i > 0 ? `${this.tripDay(plan.arrivals[i])}, ${fmtTime(plan.arrivals[i] % 1440)}` : null;
-      const leave = plan && i === 0 && plan.legs[0] ? `${this.tripDay(plan.legs[0].depart)}` : null;
-      // the weather on the day you get there, while it's within the forecast
-      let weather = "";
-      const ll = stopLatLon(s.stop);
-      if (plan && ll && i > 0) {
-        const iso = this.tripIso(plan.arrivals[i]);
-        if (within(iso)) {
-          const key = `${ll.lat.toFixed(2)},${ll.lon.toFixed(2)}:16`;
-          const f = this.forecasts.get(key);
-          if (f && f !== "loading" && f !== "error") {
-            const d = f.days.find((x) => x.date === iso);
-            if (d) weather = weatherLine(d);
-          } else if (!f) {
-            this.forecasts.set(key, "loading");
-            forecast(ll.lat, ll.lon, 16)
-              .then((x) => this.forecasts.set(key, x))
-              .catch(() => this.forecasts.set(key, "error"))
-              .finally(() => this.mode === "trip" && this.renderPanel(false));
-          }
-        }
-      }
-      return { name, note, nights: s.nights, arrive, leave, weather };
-    });
-    const total = plan ? { days: plan.days, trainMins: plan.totalTrain, km: plan.totalKm } : null;
-    const saved = this.trip.stops.length >= 2 && this.saves.has(tripKey({ stops: this.tripSlugs() }));
-    const ideas = this.trip.stops.length ? [] : [...new Set([...(this.lastOrigin() ? [this.lastOrigin()!] : []), ...POPULAR.map((id) => this.net.places.get(id)!).filter(Boolean)])].slice(0, 6).map((p) => ({ name: this.name(p), slug: this.slugs.of(p) }));
-    return {
-      date: this.trip.date,
-      today,
-      stops,
-      legs: plan?.legs ?? [],
-      dayOf: (m: number) => this.tripDay(m),
-      name: (p: Place) => this.name(p),
-      total,
-      saved,
-      search: `<div class="gh-search">
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
-        <input id="trip-input" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="${this.trip.stops.length ? "Add a stop: city, station or town" : "Where do you start?"}" aria-label="Add a stop" />
-        <ul class="suggest" id="trip-list" aria-label="Places to add" hidden></ul>
-      </div>`,
-      ideas,
-    };
-  }
-
-  private tripSlugs() {
-    return this.trip.stops.map((s) => (s.stop.kind === "place" ? this.slugs.of(s.stop.place) : s.stop.spot.id));
-  }
-
-  private tripTitle() {
-    return this.trip.stops.map((s) => stopName(s.stop, (p) => this.name(p))).join(" → ");
+    if (f === "loading" || f === "error") return "";
+    const d = f.days.find((x) => x.date === iso);
+    return d ? weatherLine(d) : "";
   }
 
   // ---------------------------------------------------------------- drawing the panel
@@ -1441,16 +1295,16 @@ export class App {
     const focused = !fresh && document.activeElement instanceof HTMLInputElement && this.panel.contains(document.activeElement) ? document.activeElement.id : "";
     // photos already on screen stay on screen when the panel is drawn again (no second fade-in)
     const shown = fresh ? null : new Set([...this.panel.querySelectorAll<HTMLImageElement>("img.in")].map((i) => i.src));
-    if (this.mode === "trip" && o?.kind !== "train") {
+    if (this.mode === "trip" && o?.kind !== "train" && o?.kind !== "journey") {
       this.panel.dataset.view = "trip";
-      this.panel.innerHTML = tripHtml(this.tripView());
+      this.panel.innerHTML = tripHtml(this.trip.view());
       const input = this.panel.querySelector<HTMLInputElement>("#trip-input");
       if (input) {
-        new SearchBox(input, this.panel.querySelector<HTMLUListElement>("#trip-list")!, this.net, () => this.guides, (p) => this.addStop({ kind: "place", place: p }), {
+        new SearchBox(input, this.panel.querySelector<HTMLUListElement>("#trip-list")!, this.net, () => this.guides, (p) => this.trip.add({ kind: "place", place: p }), {
           spots: () => this.spots,
-          onSpot: (s) => this.addStop({ kind: "spot", spot: s.fromSearch && !s.id ? this.spots.adopt(s, (x) => !!this.slugs.find(x)) : s }),
+          onSpot: (s) => this.trip.add({ kind: "spot", spot: this.keep(s) }),
           online: true,
-          suggestions: () => this.suggestTo(),
+          suggestions: () => (this.trip.stops.length ? this.suggestTo() : this.likelyStarts()),
         });
       }
     } else if (!o) {
@@ -1487,17 +1341,14 @@ export class App {
       }
     } else if (o.kind === "train") {
       const gv = this.guides.get(o.place) ?? null;
-      const boards = this.net.placeOf[o.leg.train.st[o.leg.from]];
       const gets = this.net.placeOf[o.leg.train.st[o.leg.to]];
       this.panel.dataset.view = "train";
-      this.panel.innerHTML = o.fromTrip
-        ? trainHtml(this.net, o.leg, titleOf(boards, null), titleOf(gets, null), o.stops, "Your trip")
-        : o.journey
-          ? trainHtml(this.net, o.leg, titleOf(boards, null), titleOf(gets, null), o.stops, "The journey")
-          : trainHtml(this.net, o.leg, titleOf(this.origin ?? boards, null), titleOf(o.place, gv), o.stops);
+      this.panel.innerHTML = trainHtml(this.net, o.leg, o.fromTrip || o.journey ? titleOf(gets, null) : titleOf(o.place, gv), o.stops, o.journey ? "The journey" : o.fromTrip ? "Your trip" : undefined);
     } else if (o.kind === "journey") {
       this.panel.dataset.view = "train";
-      this.panel.innerHTML = journeyHtml(this.net, o.conn, titleOf(this.origin!, null), this.name(o.place), this.name(o.conn.via), this.saves.has(this.routeSave(o.place, o.conn).key));
+      this.panel.innerHTML = o.fromTrip
+        ? journeyHtml(this.net, o.conn, titleOf(this.net.placeOf[o.conn.legs[0].train.st[o.conn.legs[0].from]], null), this.name(o.place), this.name(o.conn.via), null, "Your trip")
+        : journeyHtml(this.net, o.conn, titleOf(this.origin!, null), this.name(o.place), this.name(o.conn.via), this.saves.has(this.routeSave(o.place, o.conn).key));
     } else if (o.kind === "spot") {
       this.panel.dataset.view = "spot";
       const s = o.spot;
@@ -1511,11 +1362,7 @@ export class App {
         saved: this.saves.has(placeKey(s.id)),
         when: this.spotWhen(s, o.month),
         height: this.spotsWeather?.[this.spots.list.indexOf(s)]?.[1] ?? null,
-        fromChoices: `<div class="gh-search">
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4.5 4.5" /></svg>
-          <input id="gh-input" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your station or city" aria-label="Where do you start?" />
-          <ul class="suggest" id="gh-list" aria-label="Where you could start" hidden></ul>
-        </div>`,
+        road: this.origin ? wholeRoad(this.net, this.origin, s) : null,
         back: this.origin ? `From ${titleOf(this.origin, null)}` : "Home",
       });
       const gh = this.panel.querySelector<HTMLInputElement>("#gh-input");
@@ -1539,7 +1386,7 @@ export class App {
       this.panel.dataset.view = "saved";
       this.panel.innerHTML = savedHtml(this.savedView());
       const gsi = this.panel.querySelector<HTMLElement>("#gsi-button");
-      if (gsi) this.saves.renderSignIn(gsi, document.documentElement.dataset.theme === "night", (m) => this.toast(m));
+      if (gsi) this.saves.renderSignIn(gsi, document.documentElement.dataset.theme === "night", (m) => toast(m));
     } else {
       const now = istWeekMinute();
       const gv = this.guides.get(o.place) ?? null;
@@ -1665,11 +1512,15 @@ export class App {
     }, 250);
   }
 
-  /**
-   * Hill towns with no station of their own (Shimla is a toy-train ride, Mussoorie and Nainital
-   * none at all): the train you'd ride, within the filters, to the main-line station nearest each,
-   * then the road. Their heights come with the places-without-a-station weather file.
-   */
+  /** Hill towns with a station no direct train reaches (Ooty, Shimla): on the map too, when the hills are what you want. */
+  private hillPhotos() {
+    if (this.list.mood !== "hills") return [];
+    return this.hillTowns(new Set()).flatMap((it) => {
+      const place = this.net.places.get(it.id);
+      return place ? [{ place, title: it.title, photo: it.photo, mins: it.mins, score: it.appeal }] : [];
+    });
+  }
+
   /** A place without a station's photo for a list row, from its Wikipedia summary (asked for once). */
   private spotThumb(s: Spot) {
     const sum = this.summaries.get(s.id);
@@ -1677,6 +1528,11 @@ export class App {
     return sum && sum !== "loading" && sum.photo ? sum.photo.replace(/\/960px-/, "/120px-") : undefined;
   }
 
+  /**
+   * Hill towns with no station of their own (Shimla is a toy-train ride, Mussoorie and Nainital
+   * none at all): the train you'd ride, within the filters, to the main-line station nearest each,
+   * then the road. Their heights come with the places-without-a-station weather file.
+   */
   private hillTowns(listed: Set<string>): ExploreItem[] {
     if (!this.spotsWeather) {
       this.spotWhen(this.spots.list[0]); // fetches the file, and draws the list again when it's here
@@ -1757,11 +1613,7 @@ export class App {
       this.setFilters(f, true);
       this.panel.querySelector<HTMLElement>(`select[data-f="${el.dataset.f}"]`)?.focus({ preventScroll: true });
     }
-    if (el instanceof HTMLInputElement && el.id === "trip-date" && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
-      this.trip.date = el.value;
-      this.trip.choice = [];
-      this.tripChanged();
-    }
+    if (el instanceof HTMLInputElement && el.id === "trip-date" && isDay(el.value)) this.trip.setDate(el.value);
   }
 
   private onPanelClick(e: MouseEvent) {
@@ -1798,7 +1650,14 @@ export class App {
       if (p && p !== this.origin) this.openPlace(p, { push: true });
       return;
     }
+    if (this.trip.click(act, el.dataset)) return;
     switch (act) {
+      case "guide-again": {
+        const gv = o?.kind === "place" ? this.guides.get(o.place) : undefined;
+        if (gv) this.detailFailed.delete(gv.title);
+        this.renderPanel(false);
+        break;
+      }
       case "within": {
         const w = el.dataset.v === "Infinity" ? Infinity : Number(el.dataset.v);
         const leave = this.filters.leave === "overnight" || this.filters.leave === "weekend" ? "any" : this.filters.leave;
@@ -1841,10 +1700,11 @@ export class App {
       case "mood": {
         const m = el.dataset.mood as Mood;
         this.list.mood = this.list.mood === m ? null : m;
+        this.list.moodsOpen = false; // picked: the button says which, and the places follow at once
         this.list.showAll = false;
         this.refresh(false);
         this.sync("replace");
-        this.panel.querySelector<HTMLElement>(`[data-act="mood"][data-mood="${m}"]`)?.focus({ preventScroll: true });
+        this.panel.querySelector<HTMLElement>(`[data-act="moods"]`)?.focus({ preventScroll: true });
         break;
       }
       case "month":
@@ -1869,7 +1729,7 @@ export class App {
         this.toBox.focus();
         break;
       case "close":
-        if (o) this.closePanel({ push: "place" in o || o.kind === "spot" });
+        if (o) this.closePanel({ push: true });
         break;
       case "plan":
         this.setMode("trip", true);
@@ -1881,6 +1741,7 @@ export class App {
         this.list.showAll = false;
         this.list.mood = null;
         this.list.good = false;
+        this.list.withGuides = true;
         this.setFilters({ ...ANY }, true);
         break;
       case "share":
@@ -1928,20 +1789,20 @@ export class App {
       case "save-place":
         if (o?.kind === "place") {
           const on = this.saves.toggle({ key: placeKey(this.slugs.of(o.place)), kind: "place", data: { slug: this.slugs.of(o.place), title: this.name(o.place), state: o.place.state } });
-          this.toast(on ? `Yay! ${this.name(o.place)} is on your bucket list` : `Off the bucket list`, 2400, on ? { label: "Open Saved", run: () => this.openSaved() } : undefined);
+          toast(on ? `Yay! ${this.name(o.place)} is on your bucket list` : `Off the bucket list`, 2400, on ? { label: "Open Saved", run: () => this.openSaved({ push: true }) } : undefined);
         }
         break;
       case "save-spot":
         if (o?.kind === "spot") {
           const s = o.spot;
           const on = this.saves.toggle({ key: placeKey(s.id), kind: "place", data: { slug: s.id, title: s.name, state: s.state } });
-          this.toast(on ? `Yay! ${s.name} is on your bucket list` : `Off the bucket list`, 2400, on ? { label: "Open Saved", run: () => this.openSaved() } : undefined);
+          toast(on ? `Yay! ${s.name} is on your bucket list` : `Off the bucket list`, 2400, on ? { label: "Open Saved", run: () => this.openSaved({ push: true }) } : undefined);
         }
         break;
       case "save-route":
         if ((o?.kind === "place" || o?.kind === "journey") && this.origin) {
           const on = this.saves.toggle(this.routeSave(o.place, o.kind === "journey" ? o.conn : undefined));
-          this.toast(on ? "Route saved. Off you go!" : "Route removed", 2400, on ? { label: "Open Saved", run: () => this.openSaved() } : undefined);
+          toast(on ? "Route saved. Off you go!" : "Route removed", 2400, on ? { label: "Open Saved", run: () => this.openSaved({ push: true }) } : undefined);
         }
         break;
       case "unsave": {
@@ -1950,12 +1811,19 @@ export class App {
         break;
       }
       case "sign-out":
-        this.saves.signOut().then(() => this.toast("Signed out. What you saved stays on this device."));
+        this.saves.signOut().then(() => toast("Signed out. What you saved stays on this device."));
         break;
       case "delete-account":
-        if (confirm("Delete your Railgaddi account and everything saved in it? This device keeps its own copy.")) {
-          this.saves.deleteAccount().then((ok) => this.toast(ok ? "Account deleted" : "Couldn't delete it just now. Try again."));
+      case "delete-no":
+        if (o?.kind === "saved") {
+          o.deleting = act === "delete-account";
+          this.renderPanel(false);
+          this.panel.querySelector<HTMLElement>(o.deleting ? '[data-act="delete-no"]' : '[data-act="delete-account"]')?.focus({ preventScroll: true });
         }
+        break;
+      case "delete-yes":
+        if (o?.kind === "saved") o.deleting = false;
+        this.saves.deleteAccount().then((ok) => toast(ok ? "Account deleted" : "Couldn't delete it just now. Try again."));
         break;
       case "journey":
         if (o?.kind === "place") {
@@ -1964,7 +1832,7 @@ export class App {
         }
         break;
       case "journey-train":
-        if (o?.kind === "journey") this.openTrain(o.conn.legs[Number(el.dataset.k)], { push: true }, o.conn);
+        if (o?.kind === "journey") this.openTrain(o.conn.legs[Number(el.dataset.k)], { push: true }, o.conn, o.fromTrip);
         break;
       case "stops":
         if (o?.kind === "train") {
@@ -2026,61 +1894,17 @@ export class App {
         this.list.showAll = false;
         this.renderPanel(false);
         break;
-      // ---- the trip
-      case "trip-idea": {
-        const stop = this.stopOf(el.dataset.slug!);
-        if (stop) this.addStop(stop);
-        break;
-      }
-      case "trip-nights": {
-        const s = this.trip.stops[Number(el.dataset.i)];
-        if (s) {
-          s.nights = Math.max(0, Math.min(30, s.nights + Number(el.dataset.d)));
-          this.tripChanged();
-        }
-        break;
-      }
-      case "trip-move": {
-        const i = Number(el.dataset.i), j = i + Number(el.dataset.d);
-        const st = this.trip.stops;
-        if (j >= 0 && j < st.length) {
-          [st[i], st[j]] = [st[j], st[i]];
-          st[0].nights = 0;
-          this.trip.choice = [];
-          this.tripChanged(true);
-        }
-        break;
-      }
-      case "trip-remove":
-        this.trip.stops.splice(Number(el.dataset.i), 1);
-        if (this.trip.stops[0]) this.trip.stops[0].nights = 0;
-        this.trip.choice = [];
-        this.tripChanged(true);
-        break;
-      case "trip-alt": {
-        const i = Number(el.dataset.leg);
-        this.trip.choice[i] = Number(el.dataset.k);
-        for (let k = i + 1; k < this.trip.choice.length; k++) this.trip.choice[k] = 0; // later trains follow from it
-        this.tripChanged();
-        break;
-      }
       case "trip-train": {
-        const leg = this.plan?.legs[Number(el.dataset.leg)];
-        const ride = leg?.ride;
-        if (ride) this.openTrain(ride.kind === "direct" ? ride.leg : ride.conn.legs[0], { push: false }, ride.kind === "change" ? ride.conn : undefined, true);
+        const ride = this.trip.plan?.legs[Number(el.dataset.leg)]?.ride;
+        if (ride?.kind === "direct") this.openTrain(ride.leg, { push: true }, undefined, true);
+        else if (ride) this.openJourney(ride.conn, { push: true }, true);
         break;
       }
       case "trip-save":
         if (this.trip.stops.length >= 2) {
-          const data: TripSave = { title: this.tripTitle(), stops: this.tripSlugs(), nights: this.trip.stops.map((s) => s.nights), date: this.trip.date };
-          const on = this.saves.toggle({ key: tripKey(data), kind: "trip", data });
-          this.toast(on ? "Trip saved. Pack your bags!" : "Trip removed", 2400, on ? { label: "Saved", run: () => this.openSaved() } : undefined);
+          const on = this.saves.toggle(this.trip.save());
+          toast(on ? "Trip saved. Pack your bags!" : "Trip removed", 2400, on ? { label: "Open Saved", run: () => this.openSaved({ push: true }) } : undefined);
         }
-        break;
-      case "trip-clear":
-        this.trip = { stops: [], date: this.trip.date, choice: [] };
-        this.tripChanged();
-        this.map.fitIndia();
         break;
     }
   }
@@ -2160,7 +1984,7 @@ export class App {
         photo: (gv?.icon && (gv.icon.w ?? 0) >= 800 ? gv.icon : gv?.banner ?? gv?.icon) ?? null,
         url: location.href,
       },
-      (t) => this.toast(t),
+      (t) => toast(t),
     );
   }
 
@@ -2173,36 +1997,15 @@ export class App {
         return;
       }
       await navigator.clipboard.writeText(url);
-      this.toast("Link copied. Send it to the gang!");
+      toast("Link copied. Send it to the gang!");
     } catch (err) {
-      if ((err as DOMException)?.name !== "AbortError") this.toast("Couldn't share from here. Copy the link from the address bar instead.");
+      if ((err as DOMException)?.name !== "AbortError") toast("Couldn't share from here. Copy the link from the address bar instead.");
     }
   }
 
   /** Theme changed: repaint what's coloured outside the canvas. */
   refreshColors() {
-    if (this.weatherOn) this.paintWeather();
-  }
-
-  toast(text: string, ms = 3200, action?: { label: string; run: () => void }) {
-    const t = $("toast");
-    t.textContent = text;
-    if (action) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = action.label;
-      b.addEventListener("click", () => {
-        t.hidden = true;
-        action.run();
-      });
-      t.append(b);
-    }
-    t.hidden = false;
-    t.style.animation = "none";
-    void t.offsetWidth; // restart the animation
-    t.style.animation = "";
-    clearTimeout((t as HTMLElement & { timer?: number }).timer);
-    (t as HTMLElement & { timer?: number }).timer = window.setTimeout(() => (t.hidden = true), ms);
+    this.weather.paint();
   }
 
   private hint() {
@@ -2218,7 +2021,7 @@ export class App {
     setTimeout(() => {
       // only while the map is what you're looking at, and only once
       if (this.open || !this.origin || seen() || this.mode !== "explore") return;
-      this.toast(narrow() ? "Tap a photo on the map to peek inside" : "Click a photo on the map, or a place in the list, to peek inside", 5000);
+      toast(narrow() ? "Tap a photo on the map to peek inside" : "Click a photo on the map, or a place in the list, to peek inside", 5000);
       try {
         localStorage.setItem(KEY, "1");
       } catch {
@@ -2228,8 +2031,11 @@ export class App {
   }
 
   private sync(mode: "push" | "replace") {
-    if (this.mode === "trip" && this.open?.kind !== "train") {
-      go({ trip: { stops: this.tripSlugs(), nights: this.trip.stops.map((s) => s.nights), date: this.trip.date } }, mode);
+    if (this.mode === "trip") {
+      // a trip's address is the trip's, with one of its trains open too: a step of its own, so Back returns to it
+      const r = this.trip.route();
+      if (mode === "push" && href(r) === location.pathname + location.search) history.pushState(null, "", href(r));
+      else go(r, mode);
       return;
     }
     const o = this.open;
@@ -2237,6 +2043,7 @@ export class App {
       go({ discover: o.kind === "story" ? o.story.slug : "" }, mode);
       return;
     }
+    if (o?.kind === "saved") return go({ saved: true }, mode);
     const place = o && "place" in o ? o.place : null;
     const spot = o?.kind === "spot" ? o.spot : null;
     go(
@@ -2261,11 +2068,12 @@ export class App {
     const o = this.open;
     const from = this.origin ? titleOf(this.origin, null) : null;
     let title = "Railgaddi · Every place a direct train can take you";
-    if (this.mode === "trip" && o?.kind !== "train") title = this.trip.stops.length ? `Trip: ${this.tripTitle()} · Railgaddi` : "Plan a trip by train · Railgaddi";
+    if (o?.kind === "saved") title = "Saved places, routes and trips · Railgaddi";
+    else if (this.mode === "trip" && o?.kind !== "train" && o?.kind !== "journey") title = this.trip.stops.length ? `Trip: ${this.trip.title()} · Railgaddi` : "Plan a trip by train · Railgaddi";
     else if (o?.kind === "train") title = `${o.leg.train.no} ${o.leg.train.name} · ${fmtTime(o.leg.dep)} · Railgaddi`;
     else if (o?.kind === "discover") title = "Stories from the rails: journeys and facts from India's railways · Railgaddi";
     else if (o?.kind === "story") title = `${o.story.title} · Railgaddi`;
-    else if (o?.kind === "journey") title = `${from} to ${this.name(o.place)} with one change at ${this.name(o.conn.via)} · Railgaddi`;
+    else if (o?.kind === "journey") title = `${from && !o.fromTrip ? `${from} to ` : "To "}${this.name(o.place)} with one change at ${this.name(o.conn.via)} · Railgaddi`;
     else if (o?.kind === "spot") title = `${o.spot.name} by train${from ? ` from ${from}` : ""}: the nearest stations · Railgaddi`;
     else if (o?.kind === "place") {
       const name = titleOf(o.place, this.guides.get(o.place));
@@ -2281,67 +2089,11 @@ export class App {
     this.map.setSafeRects(rects.filter((r) => r.width && r.height));
     const tools = $("map-tools").getBoundingClientRect();
     if (narrow()) {
-      // where the sheet is going, not where it is mid-slide (heights as in style.css)
-      const b = document.body.classList;
-      const H = window.innerHeight;
-      const top = this.side.style.height ? this.side.getBoundingClientRect().top : b.contains("sheet-full") ? 48 : b.contains("sheet-min") ? H - 198 : H * 0.52;
-      this.map.setInsets({ top: Math.max(16, tools.bottom + 8), right: 8, bottom: H - top + 8, left: 8 });
+      this.map.setInsets({ top: Math.max(16, tools.bottom + 8), right: 8, bottom: window.innerHeight - this.sheet.top + 8, left: 8 });
     } else {
       const side = this.side.getBoundingClientRect();
       // the map's buttons sit top right (none showing: nothing to keep clear)
       this.map.setInsets({ top: 24, right: tools.width ? Math.max(24, window.innerWidth - tools.left + 8) : 24, bottom: 24, left: side.right + 24 });
     }
-  }
-
-  private expandSheet(full: boolean) {
-    document.body.classList.toggle("sheet-full", full);
-    document.body.classList.remove("sheet-min");
-    $("grip").setAttribute("aria-label", full ? "Show less" : "Show more");
-    this.layout();
-  }
-
-  /** The sheet's handle, on phones: drag or tap it to see more of the panel, or more of the map. */
-  private setupGrip() {
-    const grip = $("grip");
-    grip.hidden = false;
-    let startY = 0, dy = 0, dragging = false, startH = 0;
-    grip.addEventListener("pointerdown", (e) => {
-      if (!narrow()) return;
-      dragging = true;
-      startY = e.clientY;
-      dy = 0;
-      startH = this.side.getBoundingClientRect().height;
-      grip.setPointerCapture(e.pointerId);
-      this.side.style.transition = "none";
-    });
-    grip.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      dy = e.clientY - startY;
-      this.side.style.height = `${Math.max(150, Math.min(window.innerHeight - 40, startH - dy))}px`;
-    });
-    const end = () => {
-      if (!dragging) return;
-      dragging = false;
-      this.side.style.transition = "";
-      this.side.style.height = "";
-      const b = document.body.classList;
-      if (Math.abs(dy) < 6) {
-        // a tap: from small to half, half to full, full back to half
-        if (b.contains("sheet-min")) b.remove("sheet-min");
-        else this.expandSheet(!b.contains("sheet-full"));
-      } else if (dy < -40) {
-        if (b.contains("sheet-min")) b.remove("sheet-min");
-        else this.expandSheet(true);
-      } else if (dy > 40) {
-        if (b.contains("sheet-full")) b.remove("sheet-full");
-        else b.add("sheet-min");
-      }
-      this.layout();
-    };
-    grip.addEventListener("pointerup", end);
-    grip.addEventListener("pointercancel", end);
-    grip.addEventListener("click", (e) => {
-      if (e.detail === 0) this.expandSheet(!document.body.classList.contains("sheet-full")); // keyboard
-    });
   }
 }

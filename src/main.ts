@@ -15,8 +15,9 @@ import timetableUrl from "../data/timetable.bin?url";
 import trainsUrl from "../data/trains.json?url";
 import timetableGzUrl from "../data/timetable.bin.gz?url";
 import { App } from "./app/app";
+import { whenIdle } from "./app/idle";
 import { parse } from "./app/router";
-import { applyPathsSoftly, applyTimetableSoftly, decodeStations, type MetaFile, type TrainsFile } from "./core/network";
+import { applyPathsSoftly, applyTimetableSoftly, decodeStations, type MetaFile, type Network, type TrainsFile } from "./core/network";
 import { PlaceDetails, buildGuideIndex, type PlacesIndex } from "./core/places";
 import { buildSlugs, titleOf } from "./core/slugs";
 import { Spots } from "./core/spots";
@@ -54,18 +55,19 @@ function pause() {
   return sch?.yield ? sch.yield() : new Promise<void>((r) => setTimeout(r, 0));
 }
 
+const roadsData = () => get(roadsUrl, "json", "low") as Promise<(string | null)[]>;
+
 async function boot() {
   applySavedTheme();
   // An address with trains in it needs the timetable straight away; the landing page asks for it
   // once the map and search have arrived, so on a slow connection they come first.
   const first = parse();
-  const needsTrains = !!(first.origin || first.place || first.trip || first.discover !== undefined);
+  const needsTrains = !!(first.origin || first.place || first.trip || first.saved || first.discover !== undefined);
   const trainsData = (priority: RequestPriority) =>
     Promise.all([binary(timetableUrl, timetableGzUrl, priority), get(trainsUrl, "json", priority) as Promise<TrainsFile>]);
   let timetable: Promise<[ArrayBuffer, TrainsFile]> | null = needsTrains ? trainsData("auto") : null;
   timetable?.catch(() => {}); // reported below, where it's awaited
   // real roads to places without a station: straight away for a link to a place, else later
-  const roadsData = () => get(roadsUrl, "json", "low") as Promise<(string | null)[]>;
   const earlyRoads = first.place ? roadsData() : null;
   earlyRoads?.catch(() => {});
   const [meta, places, india, states, spotsData] = await Promise.all([
@@ -107,16 +109,19 @@ async function boot() {
   if (import.meta.env.DEV) Object.assign(window, { __map: map, __net: net, __app: app });
   const loading = document.getElementById("loading")!;
   timetable ??= trainsData("low");
-  const ready = timetable.then(async ([buf, names]) => {
+  const arrive = async (data: Promise<[ArrayBuffer, TrainsFile]>) => {
+    const [buf, names] = await data;
     await applyTimetableSoftly(net, meta, buf, names); // a slice at a time: typing stays quick
     map.refreshNetwork();
     await pause(); // three big steps, three tasks: a tap in between isn't kept waiting
     app.timetableReady();
     await pause();
-  });
+  };
+  const ready = arrive(timetable);
+  ready.catch(() => {}); // told below
   // the landing page (and a place without a station, with nowhere to start from) needs only the
   // stations; anything with trains in it waits for the timetable
-  if (first.origin || (first.place && !app.spotOnly(first)) || first.trip || first.discover !== undefined) await ready;
+  if (first.origin || (first.place && !app.spotOnly(first)) || first.trip || first.saved || first.discover !== undefined) await ready;
   app.applyRoute(first, true);
   loading.classList.add("done");
   // canvas labels are measured in the web font: re-measure once it has arrived
@@ -124,12 +129,17 @@ async function boot() {
     map.readTheme();
     app.settle();
   });
-  ready.catch((err) => {
-    console.error(err);
-    app.toast("We couldn't load the timetable. Check your connection and reload.", 60000);
-  });
-  await ready.catch(() => {});
-  if (!net.ready) return;
+  // the landing page is up without its trains: if they don't come, ask again as often as you like
+  const settle = (data: Promise<void>): Promise<void> =>
+    data.then(() => finish(net, spots, app)).catch((err) => {
+      console.error(err);
+      app.timetableFailed(() => void settle(arrive(trainsData("high"))));
+    });
+  await settle(ready);
+}
+
+/** Once the trains are in: the real roads, the lines along the track, and a copy for offline. */
+async function finish(net: Network, spots: Spots, app: App) {
   if (!spots.roadsLoaded) {
     roadsData()
       .then((r) => {
@@ -141,24 +151,21 @@ async function boot() {
 
   // lines along the track (not straight between halts) arrive a moment later, once the place's
   // photo has had the connection to itself
-  const idle = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1200));
   const cover = document.querySelector<HTMLImageElement>(".shot img");
   await Promise.race([
     cover && !cover.complete ? new Promise((r) => cover.addEventListener("load", r, { once: true })) : Promise.resolve(),
     new Promise((r) => setTimeout(r, 8000)),
   ]);
-  idle(
-    () =>
-      binary(pathsUrl, pathsGzUrl)
-        .then(async (buf) => {
-          await applyPathsSoftly(net, buf);
-          app.networkDetailed();
-        })
-        .catch((err) => console.warn("Route geometry unavailable; drawing straight lines between halts.", err)),
-    { timeout: 2500 },
-  );
+  whenIdle(() => {
+    binary(pathsUrl, pathsGzUrl)
+      .then(async (buf) => {
+        await applyPathsSoftly(net, buf);
+        app.networkDetailed();
+      })
+      .catch((err) => console.warn("Route geometry unavailable; drawing straight lines between halts.", err));
+  }, 2500);
 
-  registerOffline(app);
+  registerOffline();
 }
 
 boot().catch((err) => {

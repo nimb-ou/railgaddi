@@ -2,8 +2,12 @@
 // that day (with the others to choose from), the road where a place has no station, the dates,
 // and the weather on the day you're there when it's within the forecast.
 import { fmtKm, fmtMins, fmtTime, plural } from "../core/format";
-import type { PlannedLeg, Ride } from "../core/tripplan";
+import type { Photo } from "../core/places";
+import { rideKey, type PlannedLeg, type Ride } from "../core/tripplan";
 import { esc } from "./esc";
+import { ICON } from "./icons";
+import { thumb } from "./panel";
+import { photoUrl } from "./photos";
 
 export interface TripStopView {
   name: string;
@@ -23,17 +27,11 @@ export interface TripView {
   name: (p: import("../core/network").Place) => string;
   total: { days: number; trainMins: number; km: number } | null;
   saved: boolean;
+  past: boolean; // the first day has gone by (an old link)
   search: string; // the "add a stop" box
-  ideas: { name: string; slug: string }[];
+  starts: { name: string; slug: string; photo: Photo | null }[]; // nothing planned yet: likely places to set off from
+  ready: { title: string; note: string; photo: Photo | null }[]; // and trips to begin with
 }
-
-const ICON = {
-  up: `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 12V4M4.5 7.5 8 4l3.5 3.5"/></svg>`,
-  down: `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 4v8M4.5 8.5 8 12l3.5-3.5"/></svg>`,
-  x: `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
-  save: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M6 3.5h8a.5.5 0 0 1 .5.5v12.5L10 13.4l-4.5 3.1V4a.5.5 0 0 1 .5-.5z"/></svg>`,
-  share: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 13V3M6.5 6.5 10 3l3.5 3.5M4 11v5h12v-5"/></svg>`,
-};
 
 function rideLine(r: Ride) {
   if (r.kind === "direct") {
@@ -47,15 +45,30 @@ function rideLine(r: Ride) {
 const rideMins = (r: Ride) => (r.kind === "direct" ? r.leg.dur : r.conn.total);
 const rideDep = (r: Ride) => (r.kind === "direct" ? r.leg.dep : r.conn.legs[0].dep);
 
+/** A stretch by road: why, and the train there is instead. */
+function roadHtml(v: TripView, leg: PlannedLeg, i: number) {
+  const { km, mins } = leg.road!;
+  const train = leg.ride ? leg.times[0] : null;
+  const why = !leg.rail
+    ? "These two are close: no train needed."
+    : !leg.ride
+      ? "No train links these two, even with one change."
+      : "Quicker than going round by train.";
+  return `<div class="hop none"><div class="hop-card">
+    <b>By road</b>
+    <div class="hop-when"><span>${v.dayOf(leg.depart)} · about ${fmtKm(km)} km by bus or taxi</span><b>${fmtMins(mins)}</b></div>
+    <div class="road">${why}</div>
+    ${train ? `<button class="link-btn" type="button" data-act="trip-pick" data-leg="${i}" data-pick="${rideKey(leg.options[0])}">Take the train anyway, ${fmtMins(wholeWay(leg, train))} →</button>` : ""}
+  </div></div>`;
+}
+
+/** Door to door by a train, with the road at either end. */
+const wholeWay = (leg: PlannedLeg, t: { depart: number; arrive: number }) =>
+  t.arrive - t.depart + (leg.roadBefore ? leg.roadBefore.road.mins + 30 : 0) + (leg.roadAfter ? leg.roadAfter.road.mins + 20 : 0);
+
 function hopHtml(v: TripView, leg: PlannedLeg, i: number) {
-  if (leg.roadOnly) {
-    return `<div class="hop none"><div class="hop-card"><b>By road, about ${fmtMins(leg.roadOnly.mins)}</b><div class="hop-when"><span>${v.dayOf(leg.depart)} · about ${leg.roadOnly.km} km by bus or taxi</span></div>
-      <div class="road">No train links these two, even with one change. The road is how most people go.</div></div></div>`;
-  }
-  if (!leg.rail) {
-    const mins = (leg.roadBefore?.road.mins ?? 0) + (leg.roadAfter?.road.mins ?? 0);
-    return `<div class="hop none"><div class="hop-card"><b>By road</b><div class="road">About ${fmtMins(mins)}, ${(leg.roadBefore?.road.km ?? 0) + (leg.roadAfter?.road.km ?? 0)} km. These two are close: no train needed.</div></div></div>`;
-  }
+  if (leg.byRoad && leg.road) return roadHtml(v, leg, i);
+  if (!leg.rail) return "";
   const road = [
     leg.roadBefore ? `Road to ${esc(v.name(leg.roadBefore.place))}: about ${fmtMins(leg.roadBefore.road.mins)} (${leg.roadBefore.road.km} km)` : "",
     leg.roadAfter ? `Then road from ${esc(v.name(leg.roadAfter.place))}: about ${fmtMins(leg.roadAfter.road.mins)} (${leg.roadAfter.road.km} km)` : "",
@@ -70,7 +83,7 @@ function hopHtml(v: TripView, leg: PlannedLeg, i: number) {
   const sameDay = leg.times.every((x) => day(x.depart) === day(tm.depart));
   const others = leg.options.length > 1
     ? `<details><summary>${plural(leg.options.length - 1, "other train")}${sameDay ? " that day" : ""}</summary>${leg.options
-        .map((r, k) => `<button class="alt" type="button" data-act="trip-alt" data-leg="${i}" data-k="${k}" aria-pressed="${r === chosen}">${sameDay ? "" : `${v.dayOf(leg.times[k].depart)}, `}${fmtTime(rideDep(r))} · ${rideLine(r)} · ${fmtMins(rideMins(r))}</button>`)
+        .map((r, k) => `<button class="alt" type="button" data-act="trip-pick" data-leg="${i}" data-pick="${rideKey(r)}" aria-pressed="${r === chosen}">${sameDay ? "" : `${v.dayOf(leg.times[k].depart)}, `}${fmtTime(rideDep(r))} · ${rideLine(r)} · ${fmtMins(rideMins(r))}</button>`)
         .join("")}</details>`
     : "";
   // no train the day you meant to leave: say so, rather than quietly adding a night
@@ -85,6 +98,7 @@ function hopHtml(v: TripView, leg: PlannedLeg, i: number) {
     ${wait}
     ${road.map((r) => `<div class="road">${r}</div>`).join("")}
     ${others}
+    ${leg.road && (leg.roadBefore || leg.roadAfter || chosen.kind === "change") ? `<button class="link-btn" type="button" data-act="trip-pick" data-leg="${i}" data-pick="road">Or go by road, about ${fmtMins(leg.road.mins)}</button>` : ""}
     <button class="link-btn" type="button" data-act="trip-train" data-leg="${i}">See the stops →</button>
   </div></div>`;
 }
@@ -116,28 +130,34 @@ export function tripHtml(v: TripView) {
     })
     .join("");
   const empty = !n
-    ? `<div class="trip-empty"><b>Add where you start</b>, then each place you want to go, in order. Places without a station work too: we'll find the station and the road.
-        ${v.ideas.length ? `<div class="trip-ideas">${v.ideas.map((x) => `<button class="pill" type="button" data-act="trip-idea" data-slug="${esc(x.slug)}">${esc(x.name)}</button>`).join("")}</div>` : ""}</div>`
+    ? `<section class="trip-start" aria-labelledby="starts-h">
+        <h2 class="lbl" id="starts-h">Set off from</h2>
+        <div class="chips popular">${v.starts.map((x) => `<button class="pill" type="button" data-act="trip-idea" data-slug="${esc(x.slug)}">${x.photo ? `<img src="${esc(photoUrl(x.photo, 120))}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" />` : "<i></i>"}${esc(x.name)}</button>`).join("")}</div>
+      </section>
+      <section class="trip-start" aria-labelledby="ready-h">
+        <h2 class="lbl" id="ready-h">Or begin with one of these, and change what you like</h2>
+        <ul class="ready">${v.ready.map((r, i) => `<li><button type="button" data-act="trip-ready" data-i="${i}">${thumb(r.photo, r.title, true)}<span><b>${esc(r.title)}</b><small>${esc(r.note)}</small></span></button></li>`).join("")}</ul>
+      </section>`
     : n === 1
       ? `<p class="trip-empty">Now add the first place you want to go.</p>`
       : "";
   return `<div class="panel-scroll"><div class="trip">
     <h1 id="panel-title" tabindex="-1">Plan a trip</h1>
-    <p class="lede">Stops in order, nights at each: we pick the train that runs that day.</p>
+    <p class="lede">Add your stops in order and the nights at each. We find the train that runs that day, and the road where there's no station.</p>
     <label class="trip-date">Leaving on <input type="date" id="trip-date" value="${esc(v.date)}" min="${esc(v.today)}" /></label>
+    ${v.past ? `<p class="trip-past">That day has gone by. Pick a new one to plan it again.</p>` : ""}
     <ol class="stops">${stops}</ol>
-    ${empty}
-    <div class="add-stop">${v.search}</div>
+    ${n ? `${empty}<div class="add-stop">${v.search}</div>` : `<div class="add-stop">${v.search}</div>${empty}`}
     ${v.total ? `<dl class="trip-sum">
       <div><dt>Days</dt><dd>${v.total.days}</dd></div>
       <div><dt>On trains</dt><dd>${fmtMins(v.total.trainMins)}</dd></div>
       <div><dt>Distance</dt><dd>${fmtKm(v.total.km)} km</dd></div>
     </dl>
     <div class="trip-actions">
-      <button class="btn primary" type="button" data-act="trip-save" aria-pressed="${v.saved}">${ICON.save}${v.saved ? "Saved" : "Save trip"}</button>
+      <button class="btn primary" type="button" data-act="trip-save" aria-pressed="${v.saved}">${ICON.bookmark}${v.saved ? "Saved" : "Save trip"}</button>
       <button class="btn" type="button" data-act="share">${ICON.share}Share</button>
       <button class="btn" type="button" data-act="trip-clear">Start again</button>
     </div>
-    <p class="note" style="margin-top:12px">Times from the timetable; running days where known, otherwise assumed daily. Check live times on <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener">NTES</a> and book on IRCTC.</p>` : ""}
+    <p class="fine-print">Times from the timetable; running days where known, otherwise assumed daily. Check live times on <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener">NTES</a> and book on <a href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener">IRCTC</a>.</p>` : ""}
   </div></div>`;
 }

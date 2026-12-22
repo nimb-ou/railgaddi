@@ -68,9 +68,9 @@ export function originPreview(o: { from: string; places: number; items: { title:
   return `<div class="panel-scroll"><div class="explore">
     <header class="ex-head">
       <h1 id="panel-title" tabindex="-1">From ${esc(o.from)}</h1>
-      <p>Pick how long you'll ride, and watch the lines light up.</p>
+      <p class="count-line"><b>${o.places.toLocaleString("en-IN")}</b> ${o.places === 1 ? "place" : "places"} by direct train</p>
     </header>
-    <p class="count-line"><b>${o.places.toLocaleString("en-IN")}</b> ${o.places === 1 ? "place" : "places"} by direct train, no changing</p>
+    <div class="pre-controls" aria-hidden="true"></div>
     <ol class="dest-list">${o.items
       .map(
         (it) => `<li><a href="${esc(it.href)}">

@@ -203,9 +203,9 @@
       "article": "Vivek Express",
       "photo": "Vivek Superfast Express.jpg",
       "body": [
-        "The Vivek Express from Dibrugarh in Assam to Kanniyakumari, the southern tip of the mainland, runs the longest route on Indian Railways: about 4,200 km in about 80 hours.",
-        "It crosses nine states on the way: Assam, Nagaland, West Bengal, Bihar, Jharkhand, Odisha, Andhra Pradesh, Kerala and Tamil Nadu. The route takes in the Brahmaputra plains, the Bengal delta, the length of India's east coast, and Kerala's backwaters before the final run to the cape. It's one of the Vivek Express trains, which first ran in 2011 as part of the celebrations of Swami Vivekananda's 150th birth anniversary.",
-        "The runner-up is almost as epic: the Himsagar Express runs about 3,790 km from Kanniyakumari to Shri Mata Vaishno Devi Katra in Jammu and Kashmir, through twelve states, once a week."
+        "The Vivek Express from Dibrugarh in Assam to Kanniyakumari, the southern tip of the mainland, runs the longest route on Indian Railways: about 4,100 km, a little over three days.",
+        "It crosses nine states on the way: Assam, Nagaland, West Bengal, Bihar, Jharkhand, Odisha, Andhra Pradesh, Keralam and Tamil Nadu. The route takes in the Brahmaputra plains, the Bengal delta, the length of India's east coast, and Keralam's backwaters before the final run to the cape. It's one of the Vivek Express trains, which first ran in 2011 as part of the celebrations of Swami Vivekananda's 150th birth anniversary.",
+        "The runner-up is almost as epic: the Himsagar Express runs about 3,720 km from Kanniyakumari to Shri Mata Vaishno Devi Katra in Jammu and Kashmir, through twelve states, once a week."
       ],
       "rides": [
         {
@@ -493,7 +493,7 @@
     },
     {
       "cat": "Trains",
-      "text": "The Vivek Express from Dibrugarh to Kanniyakumari runs India's longest train route: about 4,200 km, in about 80 hours.",
+      "text": "The Vivek Express from Dibrugarh to Kanniyakumari runs India's longest train route: about 4,100 km, a little over three days.",
       "stations": [
         "DBRG",
         "CAPE"
@@ -502,7 +502,7 @@
     },
     {
       "cat": "Trains",
-      "text": "The weekly Himsagar Express runs about 3,790 km from Kanniyakumari to Shri Mata Vaishno Devi Katra, through twelve states.",
+      "text": "The weekly Himsagar Express runs about 3,720 km from Kanniyakumari to Shri Mata Vaishno Devi Katra, through twelve states.",
       "stations": [
         "CAPE",
         "SVDK"

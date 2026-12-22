@@ -65,6 +65,27 @@ export function realRoad(km: number, osrmMins: number, hills = false) {
   return { km, mins: Math.round(mins / 5) * 5 + 10, real: true };
 }
 
+/** Further than this (km, straight) hardly anyone would take a taxi or a bus the whole way. */
+const DRIVE = 320;
+
+/**
+ * The road the whole way between two places, or null when it's too far or there isn't one (an
+ * island). The looked-up road where one end is a place without a station and we have it.
+ */
+export function wholeRoad(net: Network, a: Place | Spot, b: Place | Spot): { km: number; mins: number; real: boolean } | null {
+  if (a.lat === null || a.lon === null || b.lat === null || b.lon === null) return null;
+  const from = { lat: a.lat, lon: a.lon }, to = { lat: b.lat, lon: b.lon };
+  const hills = isHilly(from) || isHilly(to);
+  for (const [spot, other] of [[a, b], [b, a]] as const) {
+    if (!("roads" in spot) || !spot.roads) continue;
+    if (![...spot.roads.keys()].some((k) => !k.startsWith("@"))) return null; // roads to airports only: an island
+    const known = "anchor" in other ? spot.roads.get(net.stations[other.anchor].code) : undefined;
+    if (known) return realRoad(known.km, known.mins, hills);
+  }
+  const straight = km(from, to);
+  return straight <= DRIVE ? road(straight, hills) : null;
+}
+
 function parseRoads(s: string | null | undefined) {
   if (s === null || s === undefined) return null;
   const m = new Map<string, { km: number; mins: number }>();
@@ -118,7 +139,7 @@ export class Spots {
   }
 
   find(slug: string) {
-    return this.bySlug.get(slug) ?? this.aliases.get(slug);
+    return this.bySlug.get(slug) ?? this.aliases.get(slug) ?? this.bySlug.get(slug.replace(/-kerala$/, "-keralam")); // links from before the state's new name
   }
   private aliases = new Map<string, Spot>();
 
@@ -171,11 +192,11 @@ export class Spots {
 export async function searchOnline(q: string): Promise<Spot[]> {
   const url = `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: q.trim(), count: "6", language: "en", format: "json", countryCode: "IN" })}`;
   const r = await fetch(url);
-  if (!r.ok) return [];
+  if (!r.ok) throw new Error(`place search: HTTP ${r.status}`);
   const d = (await r.json()) as { results?: { name: string; admin1?: string; latitude: number; longitude: number; population?: number; feature_code?: string }[] };
   return (d.results ?? [])
     .filter((x) => !x.feature_code || /^(PPL|ADM|PRK|RSRT|VAL|LK|MT|PK|HLL|ISL|FLLS|BCH|AREA)/.test(x.feature_code))
-    .map((x) => ({ id: "", name: x.name.normalize("NFKD").replace(/[̀-ͯ]/g, ""), state: x.admin1 ?? "", lat: x.latitude, lon: x.longitude, pop: x.population ?? 0, popShown: (x.population ?? 0) < 150000, aka: [], local: "", roads: null, fromSearch: true }));
+    .map((x) => ({ id: "", name: x.name.normalize("NFKD").replace(/[̀-ͯ]/g, ""), state: x.admin1 === "Kerala" ? "Keralam" : x.admin1 ?? "", lat: x.latitude, lon: x.longitude, pop: x.population ?? 0, popShown: (x.population ?? 0) < 150000, aka: [], local: "", roads: null, fromSearch: true }));
 }
 
 export interface StationChoice {

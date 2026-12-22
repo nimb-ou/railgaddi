@@ -4,7 +4,8 @@
 import { fmtMins, plural } from "../core/format";
 import type { Spot } from "../core/spots";
 import { esc } from "./esc";
-import { HEART } from "./saved";
+import { START_FIELD } from "./field";
+import { ICON } from "./icons";
 
 export interface WayView {
   station: string; // "Kodaikanal Road"
@@ -25,18 +26,11 @@ export interface SpotView {
   summary: { text: string; photo: string | null; page: string } | "loading" | null;
   weather: string;
   saved: boolean;
-  fromChoices: string; // a search box to pick where you start, when none is
+  road: { km: number; mins: number } | null; // straight there by road from where you start, when that's a sensible drive
   back: string; // where the back button goes: "From Bengaluru", or "Home"
   when: string; // when to go (ui/when), or ""
   height: number | null; // metres above the sea
 }
-
-const ICON = {
-  share: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 13V3M6.5 6.5 10 3l3.5 3.5M4 11v5h12v-5"/></svg>`,
-  train: `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="2" width="10" height="9" rx="2.5"/><path d="M3 7h10M5.5 14l1-3M10.5 14l-1-3"/></svg>`,
-  car: `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 10V8l1.5-3.5h7L13 8v2M2.5 10h11v2.5h-11zM4.5 12.5v1M11.5 12.5v1"/></svg>`,
-  pin: `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 14s-4.5-4.2-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg>`,
-};
 
 /** The stations to take a train to, then the road: quickest first when you've said where you start. */
 export function waysHtml(ways: WayView[], from: boolean) {
@@ -92,11 +86,16 @@ export function spotHtml(v: SpotView) {
     : island
       ? `<p class="empty">No road reaches a railway station from here: fly, or take the ship. Full adventure!</p>`
       : `<p class="empty">No station with trains within 350 km, sadly. The way here is by road or by air.</p>`;
+  // near enough to drive the whole way: say so, first when it's the quickest
+  const quickest = v.ways[0]?.total ?? Infinity;
+  const drive = v.road && v.from && v.road.mins <= quickest * 1.25
+    ? `<p class="drive">${ICON.car}<span><b>${v.road.mins <= quickest ? "Quickest: straight there by road" : "Or straight there by road"}</b>about ${fmtMins(v.road.mins)}, ${v.road.km} km from ${esc(v.from)} by bus or taxi</span></p>`
+    : "";
   return `<div class="panel-scroll">
     <div class="top-bar">
       <button class="back" type="button" data-act="close">← ${esc(v.back)}</button>
       <span class="top-tools">
-        <button class="round save-place" type="button" data-act="save-spot" aria-pressed="${v.saved}" aria-label="${v.saved ? `On your bucket list: remove ${esc(s.name)}` : `Add ${esc(s.name)} to your bucket list`}" title="${v.saved ? "On your bucket list" : "Add to bucket list"}">${HEART}</button>
+        <button class="round save-place" type="button" data-act="save-spot" aria-pressed="${v.saved}" aria-label="${v.saved ? `On your bucket list: remove ${esc(s.name)}` : `Add ${esc(s.name)} to your bucket list`}" title="${v.saved ? "On your bucket list" : "Add to bucket list"}">${ICON.heart}</button>
         <button class="round" type="button" data-act="share" aria-label="Share ${esc(s.name)}" title="Share">${ICON.share}</button>
       </span>
     </div>
@@ -107,17 +106,17 @@ export function spotHtml(v: SpotView) {
       <span class="spot-badge">${ICON.pin}${badge}</span>
     </div>
     ${intro}
-    ${v.weather}
-    ${v.when}
     <section aria-labelledby="ways-h">
       <div class="section-head"><h2 id="ways-h">${v.from ? `Getting here from ${esc(v.from)}` : "How to get here"}</h2></div>
-      ${v.from ? `<p class="gh-lede">Quickest first: the train, then the road from the station. ${real ? "Road times by taxi or bus are estimates." : "Road distances and times are estimates."}</p>` : `<p class="gh-lede">No station here, but getting in is easy: take a train to one of these, then a taxi or bus. Tell us where you start and we'll show the whole way.</p>${v.fromChoices}`}
-      ${ways}
+      ${v.from ? `<p class="gh-lede">Quickest first: the train, then the road from the station. ${real ? "Road times by taxi or bus are estimates." : "Road distances and times are estimates."}</p>` : `<p class="gh-lede">No station here, but getting in is easy: take a train to one of these, then a taxi or bus. Tell us where you start and we'll show the whole way.</p>${START_FIELD}`}
+      ${drive}${ways}
     </section>
     ${v.airports.length ? `<section aria-labelledby="air-h">
       <div class="section-head"><h2 id="air-h">Or fly in</h2></div>
       <ul class="air">${v.airports.map((a) => `<li><span>${esc(a.name)} (${esc(a.code)})</span><small>${a.km} km · ${a.mins > a.km * 3 + 30 ? "by boat and road" : `about ${fmtMins(a.mins)} by road`}</small></li>`).join("")}</ul>
     </section>` : ""}
+    ${v.when}
+    ${v.weather}
     <footer class="credits-foot">
       ${v.summary && v.summary !== "loading" && v.summary.text ? `Text: <a href="${esc(v.summary.page)}" target="_blank" rel="noopener">Wikipedia</a>, CC BY-SA 4.0. ` : ""}Place: <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>. Airports: OurAirports. ${real ? `Roads: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, routed with <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a>; times by road are estimates.` : "Road distances and times are estimates from the straight-line distance."}
     </footer>

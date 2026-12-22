@@ -8,6 +8,7 @@ import type { GuideView, Photo } from "../core/places";
 import type { Spot, Spots } from "../core/spots";
 import type { Kind, Leave } from "../core/trips";
 import { esc } from "./esc";
+import { ICON } from "./icons";
 import { img, thumb } from "./panel";
 import { coverWidth, photoUrl } from "./photos";
 
@@ -19,15 +20,10 @@ export interface HomeView {
   fact: { text: string; href: string } | null;
 }
 
-const PLAN = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="15" cy="15" r="2"/><path d="M7 5h5.5a2.5 2.5 0 0 1 0 5h-5a2.5 2.5 0 0 0 0 5H13"/></svg>`;
-const BACK = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 3v2.5h2.5"/></svg>`;
-const SUN = `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg>`;
-const DICE = `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><circle cx="7.5" cy="7.5" r=".6"/><circle cx="12.5" cy="12.5" r=".6"/><circle cx="12.5" cy="7.5" r=".6"/><circle cx="7.5" cy="12.5" r=".6"/></svg>`;
-
 /** Where most people start from. */
 export const POPULAR = ["bengaluru", "mumbai", "delhi", "kolkata", "chennai", "hyderabad"];
 /** Hill towns people ask about, none with a station of its own. */
-export const HILLS: [string, string][] = [["Munnar", "Kerala"], ["Manali", "Himachal Pradesh"], ["Kodaikanal", "Tamil Nadu"], ["Gangtok", "Sikkim"], ["Leh", "Ladakh"], ["Madikeri", "Karnataka"], ["Mussoorie", "Uttarakhand"], ["McLeod Ganj", "Himachal Pradesh"], ["Kasol", "Himachal Pradesh"], ["Tawang", "Arunachal Pradesh"]];
+export const HILLS: [string, string][] = [["Munnar", "Keralam"], ["Manali", "Himachal Pradesh"], ["Kodaikanal", "Tamil Nadu"], ["Gangtok", "Sikkim"], ["Leh", "Ladakh"], ["Madikeri", "Karnataka"], ["Mussoorie", "Uttarakhand"], ["McLeod Ganj", "Himachal Pradesh"], ["Kasol", "Himachal Pradesh"], ["Tawang", "Arunachal Pradesh"]];
 const IDEAS: [string, string][] = [["Hampi", "Boulders, ruins, sunsets"], ["Darjeeling", "Chai and the toy train"], ["Varanasi", "The ghats at dawn"], ["Udaipur", "Lakes and palaces"]];
 
 /**
@@ -64,19 +60,19 @@ export function homeHtml(v: HomeView) {
     <nav aria-label="Popular places to start from">
       <span class="lbl">Or hop on at</span>
       <div class="chips popular">
-        ${v.last ? `<a class="pill last" href="${esc(v.last.href)}" data-act="from" data-id="${esc(v.last.id)}" title="Where you started last time">${BACK}${esc(v.last.name)}</a>` : ""}
+        ${v.last ? `<a class="pill last" href="${esc(v.last.href)}" data-act="from" data-id="${esc(v.last.id)}" title="Where you started last time">${ICON.again}${esc(v.last.name)}</a>` : ""}
         ${v.popular.map((p) => `<a class="pill" href="${esc(p.href)}" data-act="from" data-id="${esc(p.id)}">${face(p.photo)}${esc(p.name)}</a>`).join("")}
       </div>
     </nav>
     <button class="link-btn ask-to" type="button" data-act="ask-to">Already know where you're going? Search it →</button>
 
-    <section class="hills" aria-labelledby="hills-h" style="margin:6px 0 0">
+    <section class="hills" aria-labelledby="hills-h">
       <h2 id="hills-h">No station? No problem.</h2>
       <p class="sub">The hills don't all have a station. We'll find the nearest one, and the road from there.</p>
       <nav class="chips" aria-label="Places without a station">${v.hills.map((h) => `<a href="${esc(h.href)}" data-act="goto" title="${esc(h.note)}">${esc(h.name)}</a>`).join("")}</nav>
     </section>
 
-    ${v.ideas.length ? `<section aria-labelledby="ideas-h" style="margin:6px 0 0">
+    ${v.ideas.length ? `<section aria-labelledby="ideas-h">
       <h2 id="ideas-h">First-class ideas</h2>
       <p class="sub">Not sure yet? Start with one of these.</p>
       <div class="ideas">${v.ideas
@@ -84,7 +80,7 @@ export function homeHtml(v: HomeView) {
         .join("")}</div>
     </section>` : ""}
 
-    <button class="cta" type="button" data-act="plan"><span class="cta-icon">${PLAN}</span><span><b>Plan a proper trip</b><small>Several stops, the train that runs each day, and the weather when you're there.</small></span></button>
+    <button class="cta" type="button" data-act="plan"><span class="cta-icon">${ICON.plan}</span><span><b>Plan a proper trip</b><small>Several stops, the train that runs each day, and the weather when you're there.</small></span></button>
     ${v.fact ? `<p class="hero-fact"><span>Did you know?</span>${esc(v.fact.text)} <a href="${esc(v.fact.href)}" data-act="discover">More stories →</a></p>` : ""}
   </div></div>`;
 }
@@ -171,7 +167,7 @@ function countLine(v: ExploreView, lens: Lens) {
   if (lens === "weekend" && !v.mood) return `${b} weekend ${one ? "escape" : "escapes"}${good}: leave Friday night or Saturday morning`;
   if (lens === "weekend") return `${b} ${noun} for a weekend${good}: leave Friday night or Saturday morning`;
   if (v.mood === "hills") return `${b} ${noun}${v.within === Infinity ? "" : ` within ${SPAN[v.within] ?? fmtMins(v.within)} by train`}${good}: a direct train, then the road up where there's no station`;
-  if (v.within === Infinity) return `${b} ${noun} by direct train, no changing${good}`;
+  if (v.within === Infinity) return `${b} ${noun} by direct train${good}`;
   return `${b} ${noun} within ${SPAN[v.within] ?? fmtMins(v.within)}${good}`;
 }
 
@@ -185,7 +181,7 @@ export function exploreHtml(v: ExploreView) {
   return `<div class="panel-scroll"><div class="explore">
     <header class="ex-head">
       <h1 id="panel-title" tabindex="-1">From ${esc(v.from)}</h1>
-      <p>${v.noneLeave ? "No trains leave from here in our timetable. Try a bigger station nearby?" : "Pick how long you'll ride, and watch the lines light up."}</p>
+      ${v.noneLeave ? `<p>No trains leave from here in our timetable. Try a bigger station nearby?</p>` : `<p class="count-line" aria-live="polite">${countLine(v, lens)}</p>`}
     </header>
     ${v.noneLeave ? "" : `<div class="ride">
       <span class="lbl" id="ride-l">How long will you ride?</span>
@@ -195,14 +191,14 @@ export function exploreHtml(v: ExploreView) {
     </div>
     <div class="chips lenses" role="group" aria-label="Kinds of trip">
       ${lensBtn("quick", "Quick getaways")}${lensBtn("overnight", "Overnight")}${lensBtn("weekend", "Weekends")}
-      <button type="button" data-act="good" aria-pressed="${v.good}" title="Only places with good weather in ${MONTH_NAMES[v.month]}">${SUN}Good in ${MONTH_NAMES[v.month]}</button>
+      <button type="button" data-act="good" aria-pressed="${v.good}" title="Only places with good weather in ${MONTH_NAMES[v.month]}">${ICON.sun}Good in ${MONTH_NAMES[v.month]}</button>
       <button type="button" data-act="moods" aria-expanded="${v.moodsOpen}" aria-pressed="${!!v.mood}">${v.mood ? esc(MOODS[v.mood].label) : "Moods"}<span aria-hidden="true">${v.moodsOpen ? "▴" : "▾"}</span></button>
-      <button type="button" data-act="surprise">${DICE}Surprise me</button>
+      <button type="button" data-act="surprise">${ICON.dice}Surprise me</button>
     </div>
     ${v.moodsOpen ? `<div class="moods-row" role="group" aria-label="Moods">${(Object.keys(MOODS) as Mood[])
       .map((m) => `<button type="button" class="chip" data-act="mood" data-mood="${m}" aria-pressed="${v.mood === m}">${esc(MOODS[m].label)}</button>`)
       .join("")}</div>` : ""}
-    <p class="count-line">${countLine(v, lens)}</p>`}
+`}
     ${shown.length
       ? `<ol class="dest-list">${shown
           .map(
@@ -215,6 +211,7 @@ export function exploreHtml(v: ExploreView) {
           .join("")}</ol>`
       : v.noneLeave ? "" : `<p class="empty">${v.mood || v.good ? "Nothing like that on this ride. Try a longer ride, or another mood." : v.withGuides && v.places ? "None of these has a travel guide yet. Try “Every stop” under Fine-tune." : lens === "weekend" ? "No weekend trains from here, sadly. Try Overnight, or a longer ride." : "Nothing this close. Try a longer ride."}</p>`}
     ${!v.showAll && v.items.length > shown.length ? `<button class="link-btn show-all" type="button" data-act="list-more">Show all ${v.items.length.toLocaleString("en-IN")}</button>` : ""}
+    ${v.withGuides && v.showAll && v.items.length > 6 ? `<button class="link-btn show-all" type="button" data-act="list-all">See every stop, guide or not</button>` : ""}
     ${v.noneLeave ? "" : `<details class="fine"${tuned ? " open" : ""}>
       <summary>Fine-tune</summary>
       <div class="fine-body">
@@ -227,7 +224,7 @@ export function exploreHtml(v: ExploreView) {
           <button type="button" data-act="list-guides" aria-pressed="${v.withGuides}">Places with guides</button>
           <button type="button" data-act="list-all" aria-pressed="${!v.withGuides}">Every stop</button>
         </div>
-        ${v.kind !== "all" || v.within !== Infinity || v.leave !== "any" ? `<button class="link-btn" type="button" data-act="reset" style="justify-self:start">Clear it all, start fresh</button>` : ""}
+        ${v.kind !== "all" || v.within !== Infinity || v.leave !== "any" || v.mood || v.good ? `<button class="link-btn" type="button" data-act="reset">Clear it all, start fresh</button>` : ""}
       </div>
     </details>`}
   </div></div>`;

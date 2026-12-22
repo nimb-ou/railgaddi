@@ -60,18 +60,18 @@ export function records(net: Network): Record[] {
     }
   }
   out.push({
-    label: "Longest non-stop",
+    label: "Longest without a stop to get off",
     value: km(hop.d),
     detail: `${net.stations[hop.t.st[hop.j - 1]].name} to ${net.stations[hop.t.st[hop.j]].name}, ${hop.t.no} ${hop.t.name}, ${hrs(hop.t.arr[hop.j] - hop.t.dep[hop.j - 1])}`,
     train: { train: hop.t, from: hop.j - 1, to: hop.j },
   });
 
-  // busiest: the place most trains stop at
+  // the place, and the station, with the most trains in the timetable (each counted once, daily or weekly)
   const busiest = best([...net.places.values()], (p) => p.halts);
-  out.push({ label: "Busiest place", value: `${busiest.halts.toLocaleString("en-IN")} trains`, detail: `stop at ${busiest.name}'s ${busiest.stations.length} stations`, place: busiest });
+  out.push({ label: "Most trains, any place", value: `${busiest.halts.toLocaleString("en-IN")} trains`, detail: `stop at ${busiest.name}'s ${busiest.stations.length} stations`, place: busiest });
   const station = best(net.stations, (s) => s.halts);
   const sp = net.placeOf[station.i];
-  out.push({ label: "Busiest station", value: `${station.halts.toLocaleString("en-IN")} trains`, detail: `${station.name} (${station.code})`, place: sp });
+  out.push({ label: "Most trains, one station", value: `${station.halts.toLocaleString("en-IN")} trains`, detail: `${station.name} (${station.code})`, place: sp });
 
   out.push({ label: "In the timetable", value: `${net.trains.length.toLocaleString("en-IN")} trains`, detail: `stopping at ${net.stations.filter((s) => s.halts).length.toLocaleString("en-IN")} stations` });
   return out;

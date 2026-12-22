@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nearestStations, road } from "../src/core/spots";
-import { planTrip, type TripStop } from "../src/core/tripplan";
+import { nearestStations, road, wholeRoad } from "../src/core/spots";
+import { planTrip, rideKey, type TripStop } from "../src/core/tripplan";
 import { arrivals, departures, kindOf } from "../src/core/trips";
 import { describe as weatherWords } from "../src/core/weather";
 import { validSave, tripKey } from "../src/core/saves";
@@ -60,7 +60,31 @@ describe("trip planner", () => {
 
   it("goes by road where no train links two nearby places", () => {
     const plan = planTrip(tools, [stop("mysuru"), stop("udhagamandalam")], 0);
-    expect(plan.legs[0].roadOnly?.km).toBeGreaterThan(100);
+    expect(plan.legs[0].byRoad).toBe(true);
+    expect(plan.legs[0].road?.km).toBeGreaterThan(100);
+  });
+
+  const spot = (slug: string): TripStop => ({ stop: { kind: "spot", spot: spots.find(slug)! }, nights: 0 });
+
+  it("drives when that beats a train the long way round, and lets you take the train anyway", () => {
+    // it used to send you from Mysuru to Kasaragod overnight, then back up to Madikeri by road
+    const plan = planTrip(tools, [stop("mysuru"), spot("madikeri")], 2);
+    expect(plan.legs[0].byRoad).toBe(true);
+    expect(plan.arrivals[1] - plan.leaves[0]).toBeLessThan(6 * 60);
+    expect(plan.legs[0].options.length).toBeGreaterThan(0);
+    const byTrain = planTrip(tools, [stop("mysuru"), spot("madikeri")], 2, 360, [rideKey(plan.legs[0].options[0])]);
+    expect(byTrain.legs[0].byRoad).toBe(false);
+    expect(byTrain.legs[0].trainMins).toBeGreaterThan(0);
+  });
+
+  it("keeps to the train where one goes all the way, unless you pick the road", () => {
+    expect(planTrip(tools, [stop("bengaluru"), stop("mysuru")], 2).legs[0].byRoad).toBe(false);
+    expect(planTrip(tools, [stop("bengaluru"), stop("mysuru")], 2, 360, ["road"]).legs[0].byRoad).toBe(true);
+    expect(planTrip(tools, [stop("delhi"), stop("chennai")], 2, 360, ["road"]).legs[0].byRoad).toBe(false); // nobody's taking a taxi
+  });
+
+  it("doesn't drive to an island", () => {
+    expect(wholeRoad(net, place("chennai"), spots.find("port-blair")!)).toBeNull();
   });
 
   it("takes a train to the station for a place without one, then the road", () => {
@@ -72,7 +96,7 @@ describe("trip planner", () => {
   it("follows a train you picked from the others", () => {
     const first = planTrip(tools, [stop("bengaluru"), stop("mysuru")], 2);
     if (first.legs[0].options.length < 2) return;
-    const later = planTrip(tools, [stop("bengaluru"), stop("mysuru")], 2, 360, [1]);
+    const later = planTrip(tools, [stop("bengaluru"), stop("mysuru")], 2, 360, [rideKey(first.legs[0].options[1])]);
     expect(later.legs[0].chosen).toBe(1);
     expect(later.arrivals[1]).toBeGreaterThanOrEqual(first.arrivals[1]);
   });
@@ -96,6 +120,8 @@ describe("addresses and saves for trips", () => {
   it("round-trips a trip's address", () => {
     const r = { trip: { stops: ["bengaluru", "hampi", "munnar"], nights: [0, 2, 3], date: "2026-10-09" } };
     expect(parse(new URL(`https://x${href(r)}`)).trip).toEqual(r.trip);
+    const picked = { trip: { ...r.trip, picks: ["16592", "road"] } };
+    expect(parse(new URL(`https://x${href(picked)}`)).trip).toEqual(picked.trip);
   });
 
   it("carries the kind of train and a searched place's position", () => {
@@ -108,6 +134,8 @@ describe("addresses and saves for trips", () => {
     const data = { title: "Bengaluru → Hampi", stops: ["bengaluru", "hampi"], nights: [0, 2], date: "2026-10-09" };
     expect(validSave({ key: tripKey(data), kind: "trip", data, at: 1 })).toBe(true);
     expect(validSave({ key: tripKey(data), kind: "trip", data: { ...data, stops: ["../etc"] }, at: 1 })).toBe(false);
+    expect(validSave({ key: tripKey(data), kind: "trip", data: { ...data, picks: ["22691-22429"] }, at: 1 })).toBe(true);
+    expect(validSave({ key: tripKey(data), kind: "trip", data: { ...data, picks: ["<b>"] }, at: 1 })).toBe(false);
   });
 });
 

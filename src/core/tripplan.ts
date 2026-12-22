@@ -2,7 +2,7 @@
 // train that runs that day and gets you there first (or the best way with one change), with the
 // road to and from places that have no station. Dates are India dates; times are minutes.
 import { onMainLine, type Network, type Place } from "./network";
-import { km, nearestStations, road, type Spot, type StationChoice } from "./spots";
+import { nearestStations, wholeRoad, type Spot, type StationChoice } from "./spots";
 import { connections, runsOn, type Connection, type Destination, type Leg } from "./trips";
 
 export type Stop = { kind: "place"; place: Place } | { kind: "spot"; spot: Spot };
@@ -18,7 +18,8 @@ export interface PlannedLeg {
   from: Stop;
   to: Stop;
   rail: { a: Place; b: Place } | null; // null: by road (the two are close, or no train links them)
-  roadOnly?: { km: number; mins: number }; // the whole way by road, when no train does it
+  road: { km: number; mins: number } | null; // the whole way by road, where that's a sensible drive
+  byRoad: boolean; // the plan takes that road
   roadBefore: StationChoice | null; // from a place without a station to its station
   roadAfter: StationChoice | null;
   ride: Ride | null; // null: no train (within a week)
@@ -31,6 +32,11 @@ export interface PlannedLeg {
   trainMins: number;
   km: number;
 }
+
+/** What names a ride in an address or a saved trip: "16536", or "22691-22429" with a change. */
+export const rideKey = (r: Ride) => (r.kind === "direct" ? r.leg.train.no : r.conn.legs.map((l) => l.train.no).join("-"));
+/** How you chose to do a stretch: a ride's key, "road", or "" for whatever we suggest. */
+export type Pick = string;
 
 export interface Plan {
   legs: PlannedLeg[];
@@ -69,7 +75,7 @@ function stationsFor(net: Network, s: Stop): StationChoice[] {
  * Plan it. `startDay` is the weekday (0 = Monday) of day one; you leave the first stop on day
  * one from `startMins` (default 06:00), and every later stop after its nights.
  */
-export function planTrip(t: PlanTools, stops: TripStop[], startDay: number, startMins = 6 * 60, choice: number[] = []): Plan {
+export function planTrip(t: PlanTools, stops: TripStop[], startDay: number, startMins = 6 * 60, picks: Pick[] = []): Plan {
   const legs: PlannedLeg[] = [];
   const arrivals = [startMins];
   const leaves: number[] = [];
@@ -83,9 +89,12 @@ export function planTrip(t: PlanTools, stops: TripStop[], startDay: number, star
       ready = Math.max(arrivals[i] + 60, day * DAY + 6 * 60);
     }
     const leg = { ...planLeg(t, a, b, ready, startDay), ready };
-    // a train picked from the others that day: the rest of the trip follows from it
-    const k = choice[i] ?? 0;
-    if (k > 0 && leg.options[k]) {
+    // picked by hand, a train or the road: the rest of the trip follows from it
+    const pick = picks[i] ?? "";
+    const k = leg.options.findIndex((r) => rideKey(r) === pick);
+    if (leg.road && (pick === "road" || (k < 0 && roadIsBetter(leg)))) {
+      Object.assign(leg, { byRoad: true, depart: ready, arrive: ready + leg.road.mins, trainMins: 0, km: 0 });
+    } else if (k > 0) {
       const before = leg.roadBefore ? leg.roadBefore.road.mins + 30 : 0;
       const after = leg.roadAfter ? leg.roadAfter.road.mins + 20 : 0;
       const tm = leg.times[k];
@@ -94,6 +103,7 @@ export function planTrip(t: PlanTools, stops: TripStop[], startDay: number, star
       leg.depart = tm.depart - before;
       leg.arrive = tm.arrive + after;
       leg.trainMins = tm.arrive - tm.depart;
+      leg.km = rideKm(leg.ride);
     }
     legs.push(leg);
     leaves.push(leg.depart);
@@ -110,16 +120,31 @@ export function planTrip(t: PlanTools, stops: TripStop[], startDay: number, star
   };
 }
 
+const rideKm = (r: Ride) => (r.kind === "direct" ? r.leg.km : r.conn.legs[0].km + r.conn.legs[1].km);
+
+/**
+ * Take the road? Always where no train does it. This is a site about trains, so a train that goes
+ * all the way keeps its place; but a ride that needs a change, or a taxi at either end, has to
+ * beat simply driving there (Mysuru to Madikeri: three hours by road, fourteen by way of Kasaragod).
+ */
+function roadIsBetter(leg: PlannedLeg) {
+  if (!leg.road || !leg.rail) return false;
+  if (!leg.ride) return true;
+  const allTheWay = leg.ride.kind === "direct" && !leg.roadBefore && !leg.roadAfter;
+  return !allTheWay && leg.road.mins <= leg.arrive - leg.depart;
+}
+
 function planLeg(t: PlanTools, a: Stop, b: Stop, ready: number, startDay: number): PlannedLeg {
   const as = stationsFor(t.net, a);
   const bs = stationsFor(t.net, b);
+  const road = wholeRoad(t.net, a.kind === "place" ? a.place : a.spot, b.kind === "place" ? b.place : b.spot);
   let best: PlannedLeg | null = null;
   for (const sa of as) {
     for (const sb of bs) {
       if (sa.place === sb.place) {
         // both ends share a station (a town and the hills above it): road only
-        const mins = sa.road.mins + sb.road.mins;
-        const leg: PlannedLeg = { from: a, to: b, rail: null, roadBefore: a.kind === "spot" ? sa : null, roadAfter: b.kind === "spot" ? sb : null, ride: null, options: [], times: [], chosen: 0, depart: ready, arrive: ready + mins, ready, trainMins: 0, km: 0 };
+        const mins = road?.mins ?? sa.road.mins + sb.road.mins;
+        const leg: PlannedLeg = { from: a, to: b, road: road ?? { km: sa.road.km + sb.road.km, mins }, byRoad: true, rail: null, roadBefore: a.kind === "spot" ? sa : null, roadAfter: b.kind === "spot" ? sb : null, ride: null, options: [], times: [], chosen: 0, depart: ready, arrive: ready + mins, ready, trainMins: 0, km: 0 };
         if (!best || leg.arrive < best.arrive) best = leg;
         continue;
       }
@@ -130,6 +155,8 @@ function planLeg(t: PlanTools, a: Stop, b: Stop, ready: number, startDay: number
       const leg: PlannedLeg = {
         from: a,
         to: b,
+        road,
+        byRoad: false,
         rail: { a: sa.place, b: sb.place },
         roadBefore: a.kind === "spot" ? sa : null,
         roadAfter: b.kind === "spot" ? sb : null,
@@ -142,19 +169,9 @@ function planLeg(t: PlanTools, a: Stop, b: Stop, ready: number, startDay: number
         // no train within a week: the plan carries on as if you got there by evening, and says so
         arrive: first ? first.arrive + after : ready + 12 * 60 + after,
         trainMins: first ? first.arrive - first.depart : 0,
-        km: first ? (first.ride.kind === "direct" ? first.ride.leg.km : first.ride.conn.legs[0].km + first.ride.conn.legs[1].km) : 0,
+        km: first ? rideKm(first.ride) : 0,
       };
       if (!best || (!best.ride && leg.ride) || (!!best.ride === !!leg.ride && leg.arrive < best.arrive)) best = leg;
-    }
-  }
-  // no train within a week, even with a change, but not far: most people would take the road
-  // (Mysuru to Ooty is four hours by bus; by rail it's three trains)
-  const from = stopLatLon(a), to = stopLatLon(b);
-  if (best && !best.ride && best.rail && from && to) {
-    const straight = km(from, to);
-    if (straight < 320) {
-      const r = road(straight, false);
-      return { ...best, rail: null, roadBefore: null, roadAfter: null, roadOnly: r, depart: ready, arrive: ready + r.mins, trainMins: 0, km: 0 };
     }
   }
   return best!;

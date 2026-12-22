@@ -7,15 +7,14 @@ import type { Network, Place, Train } from "../core/network";
 import type { GuideView } from "../core/places";
 import { searchPlaceHits, searchTrains, type PlaceHit } from "../core/search";
 import { km, searchOnline, type Spot, type Spots } from "../core/spots";
-import { esc } from "./panel";
+import { esc } from "./esc";
+import { ICON } from "./icons";
 import { photoUrl } from "./photos";
 
 /** Extra ranking for one field: a note to show ("8h 40m to Hampi") and a boost, or null. */
 export type SearchContext = (p: Place) => { note: string; boost: number } | null;
 
 export interface SearchOptions {
-  popular?: HTMLElement;
-  popularIds?: string[];
   context?: SearchContext;
   /** Rows to show before anything is typed (e.g. the fastest direct trains). */
   suggestions?: () => Place[];
@@ -26,12 +25,17 @@ export interface SearchOptions {
   spots?: () => Spots | null;
   onSpot?: (s: Spot) => void;
   online?: boolean;
+  /** "bangalore to goa", typed whole into one field: both ends at once. */
+  onRoute?: (from: Place, to: Place | Spot) => void;
 }
 
-type Item = { p: Place; t?: undefined; s?: undefined; via?: string } | { t: Train; p?: undefined; s?: undefined } | { s: Spot; p?: undefined; t?: undefined };
+type Item =
+  | { p: Place; via?: string; t?: undefined; s?: undefined; r?: undefined }
+  | { t: Train; p?: undefined; s?: undefined; r?: undefined }
+  | { s: Spot; p?: undefined; t?: undefined; r?: undefined }
+  | { r: { from: Place; to: Place | Spot }; p?: undefined; s?: undefined; t?: undefined };
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 const fold = (x: string) => x.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-const PIN = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 15s-5-4.6-5-8.3a5 5 0 0 1 10 0C13 10.4 8 15 8 15z"/><circle cx="8" cy="6.7" r="1.8" fill="#fff"/></svg>`;
 
 let uid = 0;
 
@@ -87,15 +91,6 @@ export class SearchBox {
       const it = this.results[Number(li.dataset.i)];
       if (it) this.pick(it);
     });
-    opts.popular?.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // new tab: let the browser
-      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-id]");
-      const p = b && net.places.get(b.dataset.id!);
-      if (p) {
-        e.preventDefault();
-        this.pick({ p });
-      }
-    });
   }
 
   private update() {
@@ -104,6 +99,12 @@ export class SearchBox {
     if (!q.trim()) {
       this.results = (this.opts.suggestions?.() ?? []).map((p) => ({ p }));
     } else {
+      const route = this.opts.onRoute ? this.routeIn(q) : null;
+      if (route) {
+        this.results = [{ r: route }];
+        this.active = 0;
+        return this.render();
+      }
       const found = searchPlaceHits(this.net, this.guides(), q, ctx ? 40 : 6);
       // the order the search gives, nudged by what makes sense for this field
       const places: PlaceHit[] = ctx
@@ -113,7 +114,8 @@ export class SearchBox {
             .slice(0, 6)
             .map((r) => r.h)
         : found;
-      const trains = this.opts.onTrain ? searchTrains(this.net, q) : [];
+      // a name that's a place ("beng") is nearly always meant as one: its trains don't crowd it out
+      const trains = this.opts.onTrain ? searchTrains(this.net, q).slice(0, /\d/.test(q) || !found.some((h) => h.strong) ? 6 : 1) : [];
       const spotHits = this.opts.spots?.()?.searchHits(q, 3) ?? [];
       const spots = spotHits.map((h) => h.s);
       // a number is a train; a name can be a station, a town without one, or a train. A town
@@ -123,7 +125,7 @@ export class SearchBox {
       // Mangaliyawas; "dehli": Delhi before Deoli)
       const spotStrong = !!spotHits.length && spotHits[0].strong;
       const plain = places.length && (places[0].strong || (!spotStrong && (!spotHits.length || places[0].slip <= spotHits[0].slip)));
-      const ps = places.slice(0, trains.length || spots.length ? 4 : 6).map((h) => ({ p: h.p, via: h.via }) as Item);
+      const ps = places.slice(0, spots.length ? 4 : 6).map((h) => ({ p: h.p, via: h.via }) as Item);
       const ss = spots.map((x) => ({ s: x }) as Item);
       this.results = [...(plain ? [...ps, ...ss] : [...ss, ...ps]), ...trains.map((t) => ({ t }) as Item)];
       this.online(q);
@@ -132,18 +134,34 @@ export class SearchBox {
     this.render();
   }
 
+  /** "bangalore to goa", "from pune to munnar", "delhi - agra": the two ends, when both are found. */
+  private routeIn(q: string) {
+    const m = /^\s*(?:from\s+)?(.{2,}?)\s+(?:to|→|->|-|–)\s+(.{2,}?)\s*$/i.exec(q);
+    if (!m) return null;
+    const end = (s: string): Place | Spot | undefined => {
+      const hit = searchPlaceHits(this.net, this.guides(), s, 1)[0];
+      const spot = this.opts.spots?.()?.searchHits(s, 1)[0];
+      return spot && (!hit || (spot.strong && !hit.strong)) ? spot.s : hit?.p;
+    };
+    const from = searchPlaceHits(this.net, this.guides(), m[1], 1)[0]?.p;
+    const to = end(m[2]);
+    return from && to && from !== to ? { from, to } : null;
+  }
+
   /** Nothing much here: ask the online place search (once you've paused typing). */
   private online(q: string) {
     clearTimeout(this.lookup);
     const hits = this.results.filter((r) => !r.t).length;
+    // something here already starts with what you typed: you're on your way to it ("beng" is Bengaluru)
+    const begun = this.results.some((r) => (r.p && fold(r.p.name).startsWith(fold(q))) || (r.s && fold(r.s.name).startsWith(fold(q))));
     // a station, city or town that's exactly what you typed ("bombay" is Mumbai): no need to look further
     const f = fold(q.trim());
     const exact = this.results.some((r) => (r.p && (fold(r.p.name) === f || r.p.aka.some((a) => fold(a) === f))) || (r.s && (fold(r.s.name) === f || r.s.aka.some((a) => fold(a) === f))));
-    if (!this.opts.online || !this.opts.onSpot || q.trim().length < 4 || hits >= 3 || exact || fold(q) === this.asked) return;
+    if (!this.opts.online || !this.opts.onSpot || q.trim().length < 4 || hits >= 3 || begun || exact || fold(q) === this.asked) return;
     this.lookup = window.setTimeout(async () => {
-      this.asked = fold(q);
-      const found = await searchOnline(q).catch(() => []);
-      if (this.input.value !== q || !found.length) return;
+      const found = await searchOnline(q).catch(() => null); // offline, or it's down: what we have stands, and it's asked again next time
+      if (found) this.asked = fold(q);
+      if (this.input.value !== q || !found?.length) return;
       const near = (a: { lat: number | null; lon: number | null }, b: Spot) => a.lat !== null && a.lon !== null && Math.abs(a.lat - b.lat) < 0.08 && Math.abs(a.lon - b.lon) < 0.08;
       // one of ours already, or the same name in the same state as one of ours
       const same = (r: Item, f: Spot) => (r.p && near(r.p, f)) || (r.s && (near(r.s, f) || (fold(r.s.name) === fold(f.name) && r.s.state === f.state)));
@@ -164,25 +182,13 @@ export class SearchBox {
       : `<i class="s-img"></i>`;
   }
 
-  /** Re-draw the popular picks. `lead` goes first (the station you used last time). */
-  renderPopular(hrefOf: (p: Place) => string, lead?: { place: Place; label: string } | null) {
-    const el = this.opts.popular;
-    if (!el) return;
-    const picks = (this.opts.popularIds ?? []).map((id) => this.net.places.get(id)).filter((p): p is Place => !!p && p !== lead?.place);
-    el.innerHTML =
-      (lead
-        ? `<a class="pill last" href="${esc(hrefOf(lead.place))}" data-id="${lead.place.id}" title="${esc(lead.label)}">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 3v2.5h2.5"/></svg>${esc(lead.place.name)}</a>`
-        : "") +
-      picks.map((p) => `<a class="pill" href="${esc(hrefOf(p))}" data-id="${p.id}">${this.face(p).replace('class="s-img"', "")}${esc(p.name)}</a>`).join("");
-  }
-
   private pick(it: Item) {
     this.input.value = "";
     this.results = [];
     this.close();
     this.input.blur();
-    if (it.t) this.opts.onTrain?.(it.t);
+    if (it.r) this.opts.onRoute?.(it.r.from, it.r.to);
+    else if (it.t) this.opts.onTrain?.(it.t);
     else if (it.s) this.opts.onSpot?.(it.s);
     else this.onPick(it.p);
   }
@@ -190,16 +196,22 @@ export class SearchBox {
   private render() {
     const q = this.input.value.trim();
     if (!this.results.length) {
-      this.list.innerHTML = q ? `<li class="none" aria-disabled="true">${esc(this.opts.empty ?? "No station, town or famous place by that name. Try another spelling?")}</li>` : "";
+      this.list.innerHTML = q ? `<li class="none" role="option" aria-selected="false" aria-disabled="true">${esc(this.opts.empty ?? "No station, town or famous place by that name. Try another spelling?")}</li>` : "";
       this.list.hidden = !q;
     } else {
       this.list.innerHTML = this.results
         .map((it, i) => {
+          if (it.r) {
+            const to = it.r.to.name;
+            return `<li role="option" id="${this.id}-${i}" data-i="${i}" aria-selected="${i === this.active}">
+              <span class="s-img s-spot" aria-hidden="true">${ICON.train}</span><span class="s-name">${esc(it.r.from.name)} → ${esc(to)}</span><span class="s-script"></span>
+              <span class="s-meta">See the trains, and what's there</span></li>`;
+          }
           if (it.s) {
             const s = it.s;
             return `<li role="option" id="${this.id}-${i}" data-i="${i}" aria-selected="${i === this.active}">
-              <span class="s-img s-spot" aria-hidden="true">${PIN}</span><span class="s-name">${esc(s.name)}</span><span class="s-script"></span>
-              <span class="s-meta">${esc(`${s.state ? `${s.state} · ` : ""}no station${s.fromSearch ? " · from the web" : ""}`)}</span></li>`;
+              <span class="s-img s-spot" aria-hidden="true">${ICON.pin}</span><span class="s-name">${esc(s.name)}</span><span class="s-script"></span>
+              <span class="s-meta">${esc(`${s.state ? `${s.state} · ` : ""}no station of its own`)}</span></li>`;
           }
           if (it.t) {
             const t = it.t;

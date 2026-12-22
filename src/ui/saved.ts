@@ -3,6 +3,7 @@
 import type { Photo } from "../core/places";
 import type { Account } from "../app/saves";
 import { esc } from "./esc";
+import { ICON } from "./icons";
 import { img } from "./panel";
 import { coverWidth } from "./photos";
 
@@ -29,12 +30,9 @@ export interface SavedView {
   routes: SavedRoute[];
   account: Account | null;
   canSignIn: boolean;
+  deleting: boolean; // asked to delete the account: make sure first
+  ideas: { title: string; href: string; photo: Photo | null }[]; // nothing saved yet: places to begin with
 }
-
-const CLOSE = `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>`;
-const X = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg>`;
-export const HEART = `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 16.5s-6.5-3.9-6.5-8.4A3.6 3.6 0 0 1 10 6.1a3.6 3.6 0 0 1 6.5 2c0 4.5-6.5 8.4-6.5 8.4z"/></svg>`;
-export const BOOKMARK = `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M6 3.5h8a.5.5 0 0 1 .5.5v12.5L10 13.4l-4.5 3.1V4a.5.5 0 0 1 .5-.5z"/></svg>`;
 
 function accountHtml(v: SavedView) {
   if (v.account) {
@@ -45,56 +43,77 @@ function accountHtml(v: SavedView) {
         <button class="link-btn" type="button" data-act="sign-out">Sign out</button>
         <button class="link-btn quiet" type="button" data-act="delete-account">Delete account</button>
       </div>
+      ${v.deleting ? `<div class="acct-sure" role="alertdialog" aria-labelledby="sure-t">
+        <p id="sure-t">Delete your Railgaddi account and everything saved in it? This device keeps its own copy.</p>
+        <button class="btn primary" type="button" data-act="delete-yes">Yes, delete it</button>
+        <button class="btn" type="button" data-act="delete-no">Keep it</button>
+      </div>` : ""}
     </div>`;
   }
-  if (!v.canSignIn) return `<p class="acct-note">Saved on this device.</p>`;
+  if (!v.canSignIn) return `<p class="acct-note">Kept on this device only: clear this browser's data and they go too.</p>`;
   return `<div class="acct">
       <div class="acct-text"><b>Keep them on every device</b><span>Sign in with Google. We keep your name and picture to show it's you, never your email, and you can delete it all any time.</span></div>
       <div class="gsi" id="gsi-button" aria-live="polite"><span class="gsi-wait">Loading Google sign-in…</span></div>
     </div>`;
 }
 
+/** A saved thing's link, or, when its station has left the timetable, the same thing without one. */
+const card = (cls: string, href: string | null, inner: string) =>
+  href ? `<a class="${cls}" href="${esc(href)}" data-act="nav">${inner}</a>` : `<div class="${cls} gone">${inner}</div>`;
+const GONE = "Not in the timetable any more";
+
+function emptyHtml(v: SavedView) {
+  return `<p class="saved-lede">Keep the places you dream about, the routes you ride and the trips you plan. They wait here for you.</p>
+    <ul class="saved-how">
+      <li><i aria-hidden="true">${ICON.heart}</i><span><b>On a place</b>, the heart adds it to your bucket list</span></li>
+      <li><i aria-hidden="true">${ICON.bookmark}</i><span><b>On its ticket</b>, the ribbon saves the route</span></li>
+      <li><i aria-hidden="true">${ICON.plan}</i><span><b>In the planner</b>, save the whole trip</span></li>
+    </ul>
+    <section aria-labelledby="begin-h">
+      <div class="section-head"><h2 id="begin-h">Somewhere to begin</h2></div>
+      <div class="ideas">${v.ideas
+        .map((i) => `<a class="idea" href="${esc(i.href)}" data-act="goto"><span class="arch">${i.photo ? img(i.photo, `${coverWidth(i.photo, 90, 108)}px`, 250, 500) : `<i class="ph">${esc(i.title.charAt(0))}</i>`}</span><b>${esc(i.title)}</b></a>`)
+        .join("")}</div>
+    </section>`;
+}
+
 export function savedHtml(v: SavedView) {
+  const nothing = !v.places.length && !v.routes.length;
   const places = v.places.length
-    ? `<div class="bucket">${v.places
+    ? `<section aria-labelledby="bucket-h">
+      <div class="section-head"><h2 id="bucket-h">Bucket list</h2><span class="count">${v.places.length}</span></div>
+      <div class="bucket">${v.places
         .map(
           (p) => `<div class="bucket-card">
-            <a class="sight" href="${esc(p.href ?? "#")}" data-act="nav" ${p.href ? "" : 'aria-disabled="true"'}>
-              <span class="frame">${p.photo ? img(p.photo, `${coverWidth(p.photo, 184, 138)}px`, 250, 500, "") : `<i class="ph-none" aria-hidden="true">${esc(p.title.slice(0, 1))}</i>`}</span>
+            ${card("sight", p.href, `<span class="frame">${p.photo ? img(p.photo, `${coverWidth(p.photo, 184, 138)}px`, 250, 500, "") : `<i class="ph-none" aria-hidden="true">${esc(p.title.slice(0, 1))}</i>`}</span>
               <b>${esc(p.title)}</b>
-              <span>${esc(p.note || p.state)}</span>
-            </a>
-            <button class="unsave" type="button" data-act="unsave" data-key="${esc(p.key)}" aria-label="Remove ${esc(p.title)} from your bucket list">${X}</button>
+              <span>${esc(p.href ? p.note || p.state : GONE)}</span>`)}
+            <button class="unsave" type="button" data-act="unsave" data-key="${esc(p.key)}" aria-label="Remove ${esc(p.title)} from your bucket list">${ICON.x}</button>
           </div>`,
         )
-        .join("")}</div>`
-    : `<p class="empty">Nothing here yet. On any place, tap ${HEART} to add it to your bucket list.</p>`;
+        .join("")}</div>
+    </section>`
+    : "";
   const routes = v.routes.length
-    ? `<ol class="saved-routes">${v.routes
+    ? `<section aria-labelledby="routes-h">
+      <div class="section-head"><h2 id="routes-h">Trips and routes</h2><span class="count">${v.routes.length}</span></div>
+      <ol class="saved-routes">${v.routes
         .map(
           (r) => `<li>
-            <a class="saved-route" href="${esc(r.href ?? "#")}" data-act="nav">
-              <span class="sr-ends"><b>${esc(r.from)}</b>${r.to ? `<i aria-hidden="true">→</i><b>${esc(r.to)}</b>` : ""}</span>
-              <span class="sr-note">${esc(r.note)}</span>
-            </a>
-            <button class="unsave" type="button" data-act="unsave" data-key="${esc(r.key)}" aria-label="Remove ${esc(r.to ? `the route ${r.from} to ${r.to}` : r.from)}">${X}</button>
+            ${card("saved-route", r.href, `<span class="sr-ends"><b>${esc(r.from)}</b>${r.to ? `<i aria-hidden="true">→</i><b>${esc(r.to)}</b>` : ""}</span>
+              <span class="sr-note">${esc(r.href ? r.note : GONE)}</span>`)}
+            <button class="unsave" type="button" data-act="unsave" data-key="${esc(r.key)}" aria-label="Remove ${esc(r.to ? `the route ${r.from} to ${r.to}` : r.from)}">${ICON.x}</button>
           </li>`,
         )
-        .join("")}</ol>`
-    : `<p class="empty">No saved trips or routes. Save a route from a place (${BOOKMARK}), or a trip from the planner.</p>`;
+        .join("")}</ol>
+    </section>`
+    : "";
   return `<div class="panel-scroll">
     <header class="list-head">
       <h1 id="panel-title" tabindex="-1" class="saved-title">Saved</h1>
-      <button class="round" type="button" data-act="close" aria-label="Close">${CLOSE}</button>
+      <button class="round" type="button" data-act="close" aria-label="Close">${ICON.close}</button>
     </header>
+    ${nothing ? emptyHtml(v) : places + routes}
     ${accountHtml(v)}
-    <section aria-labelledby="bucket-h">
-      <div class="section-head"><h2 id="bucket-h">Bucket list</h2><span class="count">${v.places.length || ""}</span></div>
-      ${places}
-    </section>
-    <section aria-labelledby="routes-h">
-      <div class="section-head"><h2 id="routes-h">Trips and routes</h2><span class="count">${v.routes.length || ""}</span></div>
-      ${routes}
-    </section>
   </div>`;
 }

@@ -5,9 +5,9 @@ import type { Network, NewerTrain, Place, Train } from "../core/network";
 import type { ArticleDetail, GuideView, Photo } from "../core/places";
 import { titleOf } from "../core/slugs";
 import { bySoonest, CHANGE_ACROSS_TOWN, CHANGE_SAME_STATION, overnight, waitFor, type Connection, type Leg } from "../core/trips";
-import { flapHtml, landscapeHtml, ledHtml } from "./boards";
-import { BOOKMARK, HEART } from "./saved";
 import { esc } from "./esc";
+import { retryHtml, START_FIELD } from "./field";
+import { ICON } from "./icons";
 import { coverWidth, credit, photoSrcset, photoUrl } from "./photos";
 import { waysHtml, type WayView } from "./spot";
 
@@ -27,10 +27,6 @@ const HERITAGE: [string, string, boolean][] = [
   ["BJPL", "Kangra Valley Railway", false],
   ["MAE", "Matheran Hill Railway", false],
 ];
-const ICON = {
-  close: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>`,
-  share: `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 13V3M6.5 6.5 10 3l3.5 3.5M4 11v5h12v-5"/></svg>`,
-};
 /** A landmark's description that only says what kind of thing it is and which country it's in. */
 const BLAND = /^(an? )?(building|temple|hindu temple|lake|museum|fort|palace|cathedral|church|mosque|park|garden|waterfall|beach|hill|monument|tomb|dam|bridge|river|island|village|town|city)\b[^,.;]* in (india|[a-z]+,? india)\b/i;
 const wv = (t: string) => `https://en.wikivoyage.org/wiki/${encodeURIComponent(t.replace(/ /g, "_"))}`;
@@ -80,11 +76,15 @@ export function archCover(photo: Photo | null, title: string, key = photo?.t ?? 
     : `<figure class="pl-cover bare"><span class="arch" aria-hidden="true"><i class="ph">${esc(title.charAt(0))}</i></span></figure>`;
 }
 
+/** Something is on its way. */
+const SHIMMER = `<span class="shimmer" aria-hidden="true"></span>`;
+const clock = (mins: number) => `<span class="clock-time">${fmtTime(mins)}</span>`;
+
 export interface PlaceView {
   net: Network;
   place: Place;
   gv: GuideView | null;
-  detail: { detail: ArticleDetail; photos: Map<string, Photo> } | "loading" | null;
+  detail: { detail: ArticleDetail; photos: Map<string, Photo> } | "loading" | "error" | null;
   origin: Place | null;
   legs: Leg[]; // every train from the origin to this place
   passes: (l: Leg) => boolean;
@@ -145,11 +145,7 @@ function getHereHtml(g: GetHere, title: string, afterChanges = false) {
   return `<section class="get-here" aria-labelledby="gh-h">
     <div class="section-head"><h2 id="gh-h">${head}</h2></div>
     <p class="gh-lede">${lede}</p>
-    ${g.total ? `<div class="gh-search">
-      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4.5 4.5" /></svg>
-      <input id="gh-input" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your station or city" aria-label="Where do you start?" />
-      <ul class="suggest" id="gh-list" aria-label="Where you could start" hidden></ul>
-    </div>
+    ${g.total ? `${START_FIELD}
     <ol class="dest-list gh-list">${g.items
       .map(
         (it) => `<li><a href="${esc(it.href)}" data-act="from" data-id="${esc(it.id)}">
@@ -192,10 +188,10 @@ export function placeHtml(v: PlaceView) {
   const legs = bySoonest(v.legs, v.now);
   if (origin && legs.length) {
     const fastest = Math.min(...legs.map((l) => l.dur));
-    const km = Math.min(...legs.map((l) => l.km));
     // a long ride: the night train, so you sleep through it; otherwise the next one that fits
     const night = fastest >= 300 ? legs.find((l) => v.passes(l) && overnight(l)) : undefined;
     const pick = night ?? legs.find(v.passes) ?? legs[0];
+    const km = legs.reduce((a, b) => (b.dur < a.dur ? b : a)).km; // the fastest train's own way: the 8h 25m and the km go together
     const wait = waitFor(pick, v.now);
     const when = dayWord(v.now, wait);
     const getIn = v.arrivalWeather(wait + pick.dur);
@@ -210,12 +206,12 @@ export function placeHtml(v: PlaceView) {
         <button class="tk-train" type="button" data-act="leg" data-i="${legs.indexOf(pick)}">
           <span class="l">${night ? `The night train, ${when === "today" ? "tonight" : when === "tomorrow" ? "tomorrow night" : `${when} night`}` : `Next train, ${when}`}</span>
           <b>${esc(pick.train.no)} ${esc(pick.train.name)}</b>
-          <span class="when">${flapHtml(fmtTime(pick.dep))} → ${flapHtml(fmtTime(pick.train.arr[pick.to]))}${plusDay > 0 ? ` <small class="muted">${plusDay > 1 ? `${plusDay} days later` : "next day"}</small>` : ""}<small class="muted"> · ${fmtMins(pick.dur)}</small></span>
+          <span class="when">${clock(pick.dep)} → ${clock(pick.train.arr[pick.to])}${plusDay > 0 ? ` <small class="muted">${plusDay > 1 ? `${plusDay} days later` : "next day"}</small>` : ""}<small class="muted"> · ${fmtMins(pick.dur)}</small></span>
           ${getIn ? `<span class="tk-wx">The day you get in: ${getIn}</span>` : ""}
           <span class="go">See its stops →</span>
         </button>
         <span class="tk-side">
-          <button class="tk-save" type="button" data-act="save-route" aria-pressed="${v.saved.route}" aria-label="${v.saved.route ? "Saved: remove this route" : "Save this route"}" title="${v.saved.route ? "Saved route" : "Save this route"}">${BOOKMARK}</button>
+          <button class="tk-save" type="button" data-act="save-route" aria-pressed="${v.saved.route}" aria-label="${v.saved.route ? "Saved: remove this route" : "Save this route"}" title="${v.saved.route ? "Saved route" : "Save this route"}">${ICON.bookmark}</button>
           <button class="tk-change" type="button" data-act="change-from">Change start</button>
         </span>
       </div>
@@ -228,7 +224,9 @@ export function placeHtml(v: PlaceView) {
   if (!gv) {
     intro = `<p class="intro muted">No travel guide for this stop yet. Small station, big surprise, maybe?</p>`;
   } else if (v.detail === "loading") {
-    intro = `<div class="skeleton" role="status">${landscapeHtml("ls-strip")}<span>Opening the guide, one moment…</span></div>`;
+    intro = `<div class="skeleton" role="status">${SHIMMER}<span>Opening the guide, one moment…</span></div>`;
+  } else if (v.detail === "error") {
+    intro = retryHtml("This place's guide didn't arrive. Check your connection?", "guide-again");
   } else if (v.detail) {
     const { detail, photos } = v.detail;
     if (detail.x) intro = `<p class="intro">${esc(detail.x)}</p>`;
@@ -284,7 +282,7 @@ export function placeHtml(v: PlaceView) {
   }
   if (origin && v.newer.length) {
     trains += `<section class="newer" aria-labelledby="newer-h">
-      <div class="section-head"><h2 id="newer-h">Newer trains</h2></div>
+      <div class="section-head"><h2 id="newer-h">Also running</h2></div>
       <ul>${v.newer
         .map((n) => {
           const facts = [daysLabel(n.days) || (n.perWeek ? (n.perWeek === 7 ? "Daily" : `${n.perWeek} days a week`) : ""), n.minutes ? fmtMins(n.minutes) : "", n.km ? `${fmtKm(n.km)} km` : ""].filter(Boolean);
@@ -293,7 +291,7 @@ export function placeHtml(v: PlaceView) {
           return `<li><b>${name}</b><span>${esc(n.numbers)}${facts.length ? ` · ${facts.join(" · ")}` : ""}</span></li>`;
         })
         .join("")}</ul>
-      <p>Brand new, so their stops and times aren't on the map yet. Check live times on <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener">NTES</a>. Details from Wikipedia (CC BY-SA 4.0).</p>
+      <p>These run too, but we don't have their stops and times yet, so they aren't on the map. See times on <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener">NTES</a>. Details from Wikipedia (CC BY-SA 4.0).</p>
     </section>`;
   }
 
@@ -311,7 +309,7 @@ export function placeHtml(v: PlaceView) {
   // ---- the deep end: one section at a time, behind pills
   const changes = origin && legs.length && v.changes.length ? changesHtml(v.changes, titleOf(origin, null), title, true, v.name) : "";
   const tabs: [PlaceTab, string, string][] = [];
-  if (sights || (gv && v.detail === "loading")) tabs.push(["sights", "What to see", sights || `<div class="skeleton">${landscapeHtml()}</div>`]);
+  if (sights || (gv && v.detail === "loading")) tabs.push(["sights", "What to see", sights || `<div class="skeleton">${SHIMMER}</div>`]);
   if (v.when) tabs.push(["when", "When to go", v.when]);
   if (trains) tabs.push(["trains", `All ${new Set(legs.map((l) => l.train)).size} trains`, trains]);
   if (changes) tabs.push(["changes", "Quicker with a change", changes]);
@@ -326,7 +324,7 @@ export function placeHtml(v: PlaceView) {
     : "";
 
   const tools = `<span class="top-tools">
-      <button class="round save-place" type="button" data-act="save-place" aria-pressed="${v.saved.place}" aria-label="${v.saved.place ? `On your bucket list: remove ${esc(title)}` : `Add ${esc(title)} to your bucket list`}" title="${v.saved.place ? "On your bucket list" : "Add to bucket list"}">${HEART}</button>
+      <button class="round save-place" type="button" data-act="save-place" aria-pressed="${v.saved.place}" aria-label="${v.saved.place ? `On your bucket list: remove ${esc(title)}` : `Add ${esc(title)} to your bucket list`}" title="${v.saved.place ? "On your bucket list" : "Add to bucket list"}">${ICON.heart}</button>
       <button class="round" type="button" data-act="share" aria-label="Share ${esc(title)}" title="Share">${ICON.share}</button>
     </span>`;
 
@@ -375,6 +373,27 @@ function reportUrl(t: Train) {
   return `https://github.com/nimb-ou/railgaddi/issues/new?${q}`;
 }
 
+/** A train's heading: its number, its name, where it runs (and in Hindi, where known). The h1 above says it to screen readers. */
+function titleBlock(no: string, name: string, route: string, routeHi = "") {
+  return `<div class="tr-title" aria-hidden="true">
+    ${no ? `<span class="tr-no">${esc(no)}</span>` : ""}
+    <b>${esc(name)}</b>
+    <small>${esc(route)}${routeHi ? ` · <span class="tr-hi" lang="hi">${esc(routeHi)}</span>` : ""}</small>
+  </div>`;
+}
+
+const titled = (station: string) => station.replace(/\s+(Junction|Jn\.?)$/i, "");
+
+/** Your ride on this train, on a ticket: from and to on one line, the two times on the next. */
+function rideTicket(r: { from: string; to: string; dep: number; arr: number; days: number; mins: number; km: number; near: string }) {
+  const later = r.days > 1 ? `${r.days} days later` : r.days ? "next day" : "";
+  return `<dl class="tr-ride">
+    <div><dt>Leaves <b>${esc(titled(r.from))}</b></dt><dd>${clock(r.dep)}</dd></div>
+    <div><dt>Gets to <b>${esc(titled(r.to))}</b>${r.near ? `, for ${esc(r.near)}` : ""}</dt><dd>${clock(r.arr)}${later ? ` <small>${later}</small>` : ""}</dd></div>
+    <div class="tr-sum"><dt class="vh">The ride</dt><dd>${fmtMins(r.mins)} · ${fmtKm(r.km)} km</dd></div>
+  </dl>`;
+}
+
 export interface StopsOpen {
   before: boolean; // the stops before you board, folded away until asked for
   after: boolean;
@@ -388,11 +407,6 @@ function weekHtml(mask: number) {
   return `<ol class="week" aria-hidden="true">${WEEK.map((d, i) => `<li class="${(mask >> i) & 1 ? "on" : ""}" title="${WEEK_FULL[i]}">${d}</li>`).join("")}</ol>`;
 }
 
-/**
- * One train, as the route diagram printed inside a coach: a line with every halt on it. Your
- * ride is the thick stretch; long runs without a stop take more room, so the rhythm of the
- * journey shows; the stops before you board and after you get off fold away.
- */
 interface LineOpts {
   open?: StopsOpen; // folds around the ride (a whole train)
   only?: boolean; // just the ride (a journey's legs)
@@ -472,7 +486,7 @@ function lineRows(net: Network, leg: Leg, o: LineOpts): string[] {
  * ride is the thick stretch; long runs without a stop take more room, so the rhythm of the
  * journey shows; the stops before you board and after you get off fold away.
  */
-export function trainHtml(net: Network, leg: Leg, _fromTitle: string, destTitle: string, open: StopsOpen = { before: false, after: false }, backTo = destTitle) {
+export function trainHtml(net: Network, leg: Leg, destTitle: string, open: StopsOpen = { before: false, after: false }, backTo = destTitle) {
   const t = leg.train;
   const n = t.st.length;
   const st = (j: number) => net.stations[t.st[j]];
@@ -495,13 +509,10 @@ export function trainHtml(net: Network, leg: Leg, _fromTitle: string, destTitle:
     </div>
     <header class="tr-head">
       <h1 id="panel-title" class="vh" tabindex="-1">${esc(t.no)} ${esc(t.name)}</h1>
-      ${ledHtml(t.no, t.name, `${origin.name} → ${terminus.name}`, hiRoute)}
+      ${titleBlock(t.no, t.name, `${origin.name} → ${terminus.name}`, hiRoute)}
       <p class="tr-kind"><span class="tag ${tagClass(t)}">${esc(t.typeLabel)}</span>${n - 2 > 0 ? `${plural(n - 2, "stop")} between ${esc(origin.name)} and ${esc(terminus.name)}` : ""}</p>
-      <div class="tr-ride">
-        <div><small>Departs ${esc(from.name)}</small>${flapHtml(fmtTime(t.dep[leg.from]), true)}</div>
-        <i class="tr-line" aria-hidden="true"><span>${fmtMins(leg.dur)} · ${fmtKm(leg.km)} km</span></i>
-        <div><small>Arrives ${esc(st(leg.to).name)}${destTitle !== st(leg.to).name ? `, for ${esc(destTitle)}` : ""}</small>${flapHtml(fmtTime(t.arr[leg.to]), true)}${plusDay > 0 ? `<sup>${plusDay > 1 ? `${plusDay} days later` : "next day"}</sup>` : ""}</div>
-      </div>
+      ${rideTicket({ from: from.name, to: st(leg.to).name, dep: t.dep[leg.from], arr: t.arr[leg.to], days: plusDay, mins: leg.dur, km: leg.km, near: titled(st(leg.to).name) === destTitle ? "" : destTitle })}
+      ${t.source.includes("2017") ? `<p class="tr-old"><b>Times from 2017.</b> The 2026 timetable doesn't print this train${/doesn't list/.test(t.source) ? ": it may have changed number or stopped running" : ", so they may have moved"}. Check on NTES first.</p>` : ""}
       ${heritage}
       <div class="tr-days">${t.days ? `${runs === 127 ? "" : weekHtml(runs)}<span>Leaves ${esc(from.name)} <b>${leavesOn(runs)}</b></span>` : `<span>Running days not known: check before you go</span>`}</div>
     </header>
@@ -557,12 +568,12 @@ export function changesHtml(list: Connection[], fromTitle: string, title: string
     <div class="section-head"><h2 id="ch-h">${direct ? "Quicker with a change" : "With one change"}</h2></div>
     <p class="gh-lede">${lede}</p>
     <ol class="conn-list">${items}</ol>
-    <p class="note">We only suggest changes with at least ${CHANGE_SAME_STATION} minutes between trains, or ${CHANGE_ACROSS_TOWN / 60} hours when the next train leaves from another station in the city. Long-distance trains often run late: allow more if you can, and book both trains.</p>
+    <p class="fine-print">We only suggest changes with at least ${CHANGE_SAME_STATION} minutes between trains, or ${CHANGE_ACROSS_TOWN / 60} hours when the next train leaves from another station in the city. Long-distance trains often run late: allow more if you can, and book both trains.</p>
   </section>`;
 }
 
 /** One journey with a change: both trains on one line, the change between them. */
-export function journeyHtml(net: Network, c: Connection, fromTitle: string, destTitle: string, via: string, saved = false) {
+export function journeyHtml(net: Network, c: Connection, fromTitle: string, destTitle: string, via: string, saved: boolean | null = false, backTo = destTitle) {
   const [a, b] = c.legs;
   const arrive = a.dep + c.total;
   const later = dayOf(arrive);
@@ -585,20 +596,16 @@ export function journeyHtml(net: Network, c: Connection, fromTitle: string, dest
   const known = c.known ? "" : `<p class="tr-src">One of these trains' running days isn't known: check both before you plan.</p>`;
   return `<div class="panel-scroll">
     <div class="top-bar">
-      <button class="back" type="button" data-act="back">← ${esc(destTitle)}</button>
+      <button class="back" type="button" data-act="back">← ${esc(backTo)}</button>
       <span class="top-tools">
-        <button class="round tk-save" type="button" data-act="save-route" aria-pressed="${saved}" aria-label="${saved ? "Saved: remove this journey" : "Save this journey"}" title="${saved ? "Saved journey" : "Save this journey"}">${BOOKMARK}</button>
+        ${saved === null ? "" : `<button class="round save-journey" type="button" data-act="save-route" aria-pressed="${saved}" aria-label="${saved ? "Saved: remove this journey" : "Save this journey"}" title="${saved ? "Saved journey" : "Save this journey"}">${ICON.bookmark}</button>`}
         <button class="round" type="button" data-act="close" aria-label="Close">${ICON.close}</button>
       </span>
     </div>
     <header class="tr-head">
       <h1 id="panel-title" class="vh" tabindex="-1">${esc(fromTitle)} to ${esc(destTitle)}, changing at ${esc(via)}</h1>
-      ${ledHtml("", `${fromTitle} → ${destTitle}`, `1 change · via ${via}`, "", `${fromTitle} to ${destTitle}, one change at ${via}`)}
-      <div class="tr-ride">
-        <div><small>Departs ${esc(fromTitle)}</small>${flapHtml(fmtTime(a.dep), true)}</div>
-        <i class="tr-line" aria-hidden="true"><span>${fmtMins(c.total)} · ${fmtKm(a.km + b.km)} km</span></i>
-        <div><small>Arrives ${esc(destTitle)}</small>${flapHtml(fmtTime(arrive), true)}${later ? `<sup>${later > 1 ? `${later} days later` : "next day"}</sup>` : ""}</div>
-      </div>
+      ${titleBlock("", `${fromTitle} → ${destTitle}`, `1 change · via ${via}`)}
+      ${rideTicket({ from: fromTitle, to: destTitle, dep: a.dep, arr: arrive, days: later, mins: c.total, km: a.km + b.km, near: "" })}
       <div class="tr-days">${c.days !== 127 ? weekHtml(c.days) : ""}<span>Leaves ${esc(fromTitle)} <b>${leavesOn(c.days)}</b></span></div>
     </header>
     <ol class="line journey" aria-label="Stops" tabindex="-1">${rows.join("")}</ol>

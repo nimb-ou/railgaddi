@@ -40,10 +40,16 @@ export function setupChrome(map: RailMap, onTheme: () => void) {
     e.stopPropagation();
     setInfo(info.hidden);
   });
+  $("info-close").addEventListener("click", () => {
+    setInfo(false);
+    infoBtn.focus();
+  });
   // /privacy/ opens the About box at its privacy note
   if (/\/privacy\/?$/.test(location.pathname)) requestAnimationFrame(() => {
     setInfo(true);
-    document.getElementById("privacy")?.scrollIntoView({ block: "center" });
+    const p = document.getElementById("privacy") as HTMLDetailsElement;
+    p.open = true;
+    p.scrollIntoView({ block: "start" });
   });
   document.addEventListener("click", (e) => {
     if (!info.hidden && !info.contains(e.target as Node) && e.target !== infoBtn) setInfo(false);

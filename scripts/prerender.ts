@@ -98,6 +98,7 @@ interface Page {
   imageAlt?: string;
   body: string; // the <noscript> article
   jsonld?: object;
+  noindex?: boolean;
   /** The view, drawn into the panel: it shows at once, and the app takes over in place. */
   panel?: { html: string; view: string; from?: string; to?: string };
 }
@@ -108,6 +109,7 @@ function render(pg: Page) {
   const head = [
     `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
+    pg.noindex ? `<meta name="robots" content="noindex" />` : "",
     pg.jsonld ? `<script type="application/ld+json">${JSON.stringify(pg.jsonld).replace(/</g, "\\u003c")}</script>` : "",
   ].join("\n    ");
   let html = shell
@@ -270,7 +272,7 @@ for (const [o, list] of pairs) {
     const name = titleOf(p, gv);
     const dest = destsOf.get(o)!.get(p)!;
     const d = gv ? details.get(gv.title) : undefined;
-    const km = Math.min(...dest.legs.map((l) => l.km));
+    const km = dest.legs.reduce((a, b) => (b.dur < a.dur ? b : a)).km; // the fastest train's, as the ticket shows
     render({
       path: path(o, p),
       title: `${name} by train from ${from} · Railgaddi`,
@@ -388,6 +390,16 @@ render({
   body: `<h1>Plan a trip by train</h1><p>Add the places you want to go, in order, and the nights at each. Railgaddi picks the train that runs that day, the road to places without a station, and shows the weather when you're there.</p>`,
 });
 urls.push("/trip/");
+count++;
+
+// only this device knows what's in it: a page so a refresh or a link works, but not one to be found in a search
+render({
+  path: "/saved/",
+  title: "Saved places, routes and trips · Railgaddi",
+  description: "Your bucket list, the routes you ride and the trips you've planned, kept on this device.",
+  body: `<h1>Saved</h1><p>Your bucket list, routes and trips are kept in your browser, on this device.</p>`,
+  noindex: true,
+});
 count++;
 
 render({

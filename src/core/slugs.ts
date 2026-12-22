@@ -36,8 +36,17 @@ export function buildSlugs(net: Network, guides: Map<Place, GuideView>): Slugs {
     bySlug.set(slug, p);
     byPlace.set(p, slug);
   }
+  // links made before a station was renamed, or merged with its other code, still open it
+  const old = new Map<string, Place>();
+  for (const st of net.stations) {
+    if (!st.was) continue;
+    const [code, name] = st.was;
+    for (const s of [code.toLowerCase(), slugify(name), slugify(name.replace(/\s+(Junction|Jn\.?)$/i, ""))]) {
+      if (!bySlug.has(s) && !old.has(s)) old.set(s, net.placeOf[st.i]);
+    }
+  }
   return {
     of: (p) => byPlace.get(p)!,
-    find: (s) => bySlug.get(s.toLowerCase()) ?? net.places.get(s) ?? net.places.get(s.toUpperCase()),
+    find: (s) => bySlug.get(s.toLowerCase()) ?? net.places.get(s) ?? net.places.get(s.toUpperCase()) ?? old.get(s.toLowerCase()),
   };
 }
