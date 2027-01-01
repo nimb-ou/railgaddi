@@ -6297,7 +6297,7 @@ number,name,type,days,days_src,src
 59840,Kota – Jhalawar City Passenger,Pass,,,ogd2017
 61631,Bhopal – Bina MEMU,MEMU,,,ogd2017
 61632,Bina – Bhopal MEMU,MEMU,,,ogd2017
-63105,Sealdah – Lalgola MEMU,MEMU,,,ogd2017
+63105,Sealdah – Lalgola MEMU,MEMU,Daily,wikipedia,ogd2017
 63108,Lalgola – Sealdah MEMU,MEMU,,,ogd2017
 63141,Sealdah – Rampurhat MEMU,MEMU,,,ogd2017
 63142,Rampurhat – Sealdah MEMU,MEMU,,,ogd2017
